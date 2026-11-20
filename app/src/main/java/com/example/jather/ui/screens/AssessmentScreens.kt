@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.jather.navigation.Screen
+import com.example.jather.ui.components.JathrScaffold
 import com.example.jather.ui.theme.JathrPrimary
 import com.example.jather.ui.theme.JathrTextMain
 import com.example.jather.ui.theme.JathrTextSecondary
@@ -22,13 +23,18 @@ fun AssessmentStep1Screen(navController: NavController) {
     var weight by remember { mutableStateOf("") }
     var height by remember { mutableStateOf("") }
 
-    Surface(modifier = Modifier.fillMaxSize()) {
+    JathrScaffold(
+        title = "التقييم الغذائي - (1/3)",
+        navController = navController,
+        showBackButton = true,
+        showBottomBar = false
+    ) { innerPadding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
+            modifier = Modifier.fillMaxSize().padding(innerPadding).padding(24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("التقييم الغذائي - الخطوة 1 (القياسات الأساسية)", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = JathrTextMain)
+            Text("القياسات الأساسية", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = JathrTextMain)
             Spacer(modifier = Modifier.height(24.dp))
 
             OutlinedTextField(value = age, onValueChange = { age = it }, label = { Text("العمر (سنة)") }, modifier = Modifier.fillMaxWidth())
@@ -51,13 +57,18 @@ fun AssessmentStep1Screen(navController: NavController) {
 
 @Composable
 fun AssessmentStep2Screen(navController: NavController) {
-    Surface(modifier = Modifier.fillMaxSize()) {
+    JathrScaffold(
+        title = "التقييم الغذائي - (2/3)",
+        navController = navController,
+        showBackButton = true,
+        showBottomBar = false
+    ) { innerPadding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
+            modifier = Modifier.fillMaxSize().padding(innerPadding).padding(24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("التقييم الغذائي - الخطوة 2 (الهدف الصحي)", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = JathrTextMain)
+            Text("الهدف الصحي", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = JathrTextMain)
             Spacer(modifier = Modifier.height(24.dp))
 
             Text("اختر هدفك الرئيسي:", color = JathrTextSecondary)
@@ -89,16 +100,21 @@ fun AssessmentStep2Screen(navController: NavController) {
 
 @Composable
 fun AssessmentStep3Screen(navController: NavController) {
-    Surface(modifier = Modifier.fillMaxSize()) {
+    JathrScaffold(
+        title = "التقييم الغذائي - (3/3)",
+        navController = navController,
+        showBackButton = true,
+        showBottomBar = false
+    ) { innerPadding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
+            modifier = Modifier.fillMaxSize().padding(innerPadding).padding(24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("التقييم الغذائي - الخطوة 3 (النشاط والحساسية)", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = JathrTextMain)
-            Spacer(modifier = Modifier.height(24.dp))
+            Text("اكتمل التقييم بنجاح!", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            Text("تم إكمال التقييم بنجاح! سيتم تخصيص خطتك الغذائية.", color = JathrTextSecondary, textAlign = TextAlign.Center)
+            Text("تم إكمال التقييم بنجاح! سيتم تخصيص خطتك الغذائية بناءً على معطياتك.", color = JathrTextSecondary, textAlign = TextAlign.Center)
 
             Spacer(modifier = Modifier.height(32.dp))
             Button(

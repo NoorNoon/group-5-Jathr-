@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.jather.navigation.Screen
+import com.example.jather.ui.components.JathrScaffold
 import com.example.jather.ui.theme.JathrPrimary
 import com.example.jather.ui.theme.JathrLavender
 import com.example.jather.ui.theme.JathrTextMain
@@ -20,13 +21,16 @@ import com.example.jather.ui.theme.JathrTextSecondary
 
 @Composable
 fun StartScreen(navController: NavController) {
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
+    JathrScaffold(
+        title = "تطبيق جذر - Jathr",
+        navController = navController,
+        showBackButton = false,
+        showBottomBar = false
+    ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(innerPadding)
                 .padding(24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
