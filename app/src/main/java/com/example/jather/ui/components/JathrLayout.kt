@@ -41,7 +41,6 @@ val bottomNavItems = listOf(
     BottomNavItem("الملف الشخصي", Screen.Profile.route, "👤", Icons.Outlined.Person)
 )
 
-// Tabs for a specialist (role chosen at login/sign-up)
 val specialistBottomNavItems = listOf(
     BottomNavItem("الرئيسية", Screen.Home.route, "🏠", Icons.Outlined.Home),
     BottomNavItem("العملاء", "specialist_clients", "👥", Icons.Outlined.Groups),
@@ -116,11 +115,6 @@ fun JathrScaffold(
     }
 }
 
-/**
- * The one bottom bar used by every screen, so its look and tab order never change.
- * It is always laid out right-to-left (الرئيسية on the right), whatever direction the screen uses,
- * and shows the client or specialist tabs depending on the role chosen at login.
- */
 @Composable
 fun JathrBottomBar(navController: NavController) {
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
@@ -168,7 +162,6 @@ fun JathrBottomBar(navController: NavController) {
     }
 }
 
-// Keeps the right tab highlighted on inner screens (a client's profile, the plan editor, ...)
 private fun isTabSelected(tabRoute: String, currentRoute: String?): Boolean {
     if (currentRoute == null) return false
     if (currentRoute == tabRoute) return true

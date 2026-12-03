@@ -33,10 +33,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -47,11 +43,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import com.example.jather.data.PlanRepository
 import com.example.jather.data.model.Meal
 import com.example.jather.data.model.PlanStatus
 import com.example.jather.data.model.WeekDay
-import com.example.jather.data.model.mealNames
 import com.example.jather.navigation.navigateToPlanPreview
 import com.example.jather.ui.components.JathrScaffold
 import com.example.jather.ui.components.plans.PlanBackground
@@ -72,59 +66,28 @@ import com.example.jather.ui.theme.JathrTextSecondary
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Icon
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.stringArrayResource
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.jather.R
+import com.example.jather.data.model.DietPlan
 
 @Composable
-fun PlanEditorScreen(navController: NavController, clientId: Int) {
+fun PlanEditorRoute(
+    navController: NavController,
+    clientId: Int,
+    viewModel: PlanEditorViewModel = viewModel()
+) {
     val context = LocalContext.current
-    val startPlan = remember { PlanRepository.planForEditor(clientId) }
-    var plan by remember { mutableStateOf(startPlan) }
-    var savedPlan by remember { mutableStateOf(startPlan) }
-    var selectedDay by remember { mutableStateOf<WeekDay?>(null) }
-    var editingMealId by remember { mutableIntStateOf(-1) }
-    var dayToRemove by remember { mutableStateOf<WeekDay?>(null) }
-    var showUnsavedDialog by remember { mutableStateOf(false) }
-    val scrollState = rememberScrollState()
-
-    val days = plan.days()
-    val chosenDay = selectedDay
-    val currentDay = if (chosenDay != null && chosenDay in days) chosenDay else days.firstOrNull()
-    val dayMeals = if (currentDay == null) emptyList() else plan.mealsFor(currentDay)
-    val hasChanges = plan != savedPlan
-    val canPreview = plan.meals.values.flatten().any { it.items.isNotBlank() }
-
-    fun changeMeals(newMeals: List<Meal>) {
-        if (currentDay != null) {
-            plan = plan.copy(meals = plan.meals + (currentDay to newMeals))
-        }
-    }
-
-    fun onDayClick(day: WeekDay) {
-        if (day in days) {
-            if (plan.mealsFor(day).isEmpty()) {
-                plan = plan.copy(meals = plan.meals - day)
-            } else {
-                dayToRemove = day
-            }
-        } else {
-            plan = plan.copy(meals = plan.meals + (day to emptyList()))
-            selectedDay = day
-        }
-    }
-
-    fun saveDraft() {
-        val cleanMeals = plan.meals.mapValues { entry ->
-            entry.value.filter { it.items.isNotBlank() }
-        }
-        val draft = plan.copy(meals = cleanMeals, status = PlanStatus.DRAFT)
-        PlanRepository.savePlan(draft)
-        plan = draft
-        savedPlan = draft
-        editingMealId = -1
-    }
+    val uiState by viewModel.uiState.collectAsState()
+    val mealNames = stringArrayResource(R.array.plan_meal_names).toList()
+    val extraMealName = stringResource(R.string.plan_extra_meal)
+    val draftSavedMessage = stringResource(R.string.plan_draft_saved)
 
     fun goBack() {
-        if (hasChanges) {
-            showUnsavedDialog = true
+        if (uiState.hasChanges) {
+            viewModel.onShowUnsavedDialog()
         } else {
             navController.popBackStack()
         }
@@ -132,13 +95,70 @@ fun PlanEditorScreen(navController: NavController, clientId: Int) {
 
     BackHandler { goBack() }
 
+    val plan = uiState.plan ?: return
+
+    PlanEditorScreen(
+        navController = navController,
+        uiState = uiState,
+        plan = plan,
+        onBack = { goBack() },
+        onDayToggle = viewModel::onDayToggle,
+        onDaySelected = viewModel::onDaySelected,
+        onEditMeal = viewModel::onEditMeal,
+        onMealChange = viewModel::onMealChange,
+        onMealDone = viewModel::onMealDone,
+        onDeleteMeal = viewModel::onDeleteMeal,
+        onAddMeal = { viewModel.onAddMeal(mealNames, extraMealName) },
+        onNotesChange = viewModel::onNotesChange,
+        onPreview = { viewModel.saveDraft { navController.navigateToPlanPreview(clientId) } },
+        onSaveDraft = {
+            viewModel.saveDraft {
+                Toast.makeText(context, draftSavedMessage, Toast.LENGTH_SHORT).show()
+            }
+        },
+        onConfirmRemoveDay = viewModel::onConfirmRemoveDay,
+        onDismissRemoveDay = viewModel::onDismissRemoveDay,
+        onLeaveWithoutSaving = {
+            viewModel.onDismissUnsavedDialog()
+            navController.popBackStack()
+        },
+        onDismissUnsavedDialog = viewModel::onDismissUnsavedDialog
+    )
+}
+
+@Composable
+fun PlanEditorScreen(
+    navController: NavController,
+    uiState: PlanEditorUiState,
+    plan: DietPlan,
+    onBack: () -> Unit,
+    onDayToggle: (WeekDay) -> Unit,
+    onDaySelected: (WeekDay) -> Unit,
+    onEditMeal: (Int) -> Unit,
+    onMealChange: (Meal) -> Unit,
+    onMealDone: () -> Unit,
+    onDeleteMeal: (Meal) -> Unit,
+    onAddMeal: () -> Unit,
+    onNotesChange: (String) -> Unit,
+    onPreview: () -> Unit,
+    onSaveDraft: () -> Unit,
+    onConfirmRemoveDay: () -> Unit,
+    onDismissRemoveDay: () -> Unit,
+    onLeaveWithoutSaving: () -> Unit,
+    onDismissUnsavedDialog: () -> Unit
+) {
+    val scrollState = rememberScrollState()
+    val days = uiState.days
+    val currentDay = uiState.currentDay
+    val dayMeals = uiState.dayMeals
+
     RtlScreen {
         JathrScaffold(
-            title = "محرر الخطة — ${plan.clientName}",
+            title = stringResource(R.string.plan_editor_title, plan.clientName),
             navController = navController,
             showBackButton = true,
             showBottomBar = false,
-            onBackClick = { goBack() }
+            onBackClick = onBack
         ) { innerPadding ->
             Box(
                 modifier = Modifier
@@ -155,19 +175,24 @@ fun PlanEditorScreen(navController: NavController, clientId: Int) {
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 18.dp)) {
-                        Text(text = "أيام الخطة", color = JathrPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Text(
-                            text = "حددي الأيام التي تشملها خطة الأسبوع ${plan.week}",
+                            text = stringResource(R.string.plan_days_title),
+                            color = JathrPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = stringResource(R.string.plan_days_subtitle, plan.week),
                             color = JathrTextSecondary,
                             fontSize = 12.sp
                         )
                     }
 
-                    PlanDaySelector(selectedDays = days, onDayClick = { day -> onDayClick(day) })
+                    PlanDaySelector(selectedDays = days, onDayClick = onDayToggle)
 
                     if (currentDay == null) {
                         Text(
-                            text = "لم تُحدد أي أيام بعد.\nاختاري يوماً واحداً على الأقل لبدء جدول الوجبات.",
+                            text = stringResource(R.string.plan_no_days),
                             color = JathrTextSecondary,
                             fontSize = 13.sp,
                             textAlign = TextAlign.Center,
@@ -179,7 +204,7 @@ fun PlanEditorScreen(navController: NavController, clientId: Int) {
                         PlanDayTabs(
                             days = days,
                             selectedDay = currentDay,
-                            onDayClick = { day -> selectedDay = day }
+                            onDayClick = onDaySelected
                         )
 
                         Row(
@@ -189,13 +214,13 @@ fun PlanEditorScreen(navController: NavController, clientId: Int) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "إجمالي السعرات اليومية",
+                                text = stringResource(R.string.plan_daily_calories_label),
                                 color = JathrTextSecondary,
                                 fontSize = 12.sp,
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
-                                text = "${plan.caloriesFor(currentDay)}",
+                                text = plan.caloriesFor(currentDay).toString(),
                                 color = JathrTextMain,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
@@ -204,48 +229,35 @@ fun PlanEditorScreen(navController: NavController, clientId: Int) {
                             PlanStatusChip(PlanStatus.DRAFT)
                         }
 
-                        for (i in dayMeals.indices) {
-                            val meal = dayMeals[i]
-                            if (meal.id == editingMealId) {
+                        for (meal in dayMeals) {
+                            if (meal.id == uiState.editingMealId) {
                                 MealEditCard(
                                     meal = meal,
-                                    onChange = { newMeal ->
-                                        val list = dayMeals.toMutableList()
-                                        list[i] = newMeal
-                                        changeMeals(list)
-                                    },
-                                    onDone = { editingMealId = -1 },
-                                    onDelete = {
-                                        changeMeals(dayMeals - meal)
-                                        editingMealId = -1
-                                    }
+                                    onChange = onMealChange,
+                                    onDone = onMealDone,
+                                    onDelete = { onDeleteMeal(meal) }
                                 )
                             } else {
-                                MealViewCard(meal = meal, onEditClick = { editingMealId = meal.id })
+                                MealViewCard(meal = meal, onEditClick = { onEditMeal(meal.id) })
                             }
                         }
 
                         OutlinedButton(
-                            onClick = {
-                                val name = if (dayMeals.size < mealNames.size) mealNames[dayMeals.size] else "وجبة إضافية"
-                                val newMeal = Meal(PlanRepository.newMealId(), name, "", 0, "", "")
-                                changeMeals(dayMeals + newMeal)
-                                editingMealId = newMeal.id
-                            },
+                            onClick = onAddMeal,
                             shape = RoundedCornerShape(14.dp),
                             border = BorderStroke(1.dp, JathrBorder),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 18.dp)
                         ) {
-                            Text(text = "+ إضافة وجبة", color = JathrPrimary)
+                            Text(text = stringResource(R.string.plan_add_meal), color = JathrPrimary)
                         }
                     }
 
                     OutlinedTextField(
                         value = plan.notes,
-                        onValueChange = { text -> plan = plan.copy(notes = text) },
-                        label = { Text("ملاحظات الأخصائي للعميل") },
+                        onValueChange = onNotesChange,
+                        label = { Text(stringResource(R.string.plan_notes_label)) },
                         shape = RoundedCornerShape(14.dp),
                         colors = planFieldColors(),
                         modifier = Modifier
@@ -259,21 +271,15 @@ fun PlanEditorScreen(navController: NavController, clientId: Int) {
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         PlanSecondaryButton(
-                            text = "معاينة",
-                            enabled = canPreview,
-                            onClick = {
-                                saveDraft()
-                                navController.navigateToPlanPreview(clientId)
-                            },
+                            text = stringResource(R.string.plan_preview_button),
+                            enabled = uiState.canPreview,
+                            onClick = onPreview,
                             modifier = Modifier.weight(1f)
                         )
                         PlanPrimaryButton(
-                            text = "حفظ مسودة",
+                            text = stringResource(R.string.plan_save_draft),
                             enabled = days.isNotEmpty(),
-                            onClick = {
-                                saveDraft()
-                                Toast.makeText(context, "تم حفظ المسودة", Toast.LENGTH_SHORT).show()
-                            },
+                            onClick = onSaveDraft,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -288,32 +294,27 @@ fun PlanEditorScreen(navController: NavController, clientId: Int) {
             }
         }
 
-        val removeDay = dayToRemove
+        val removeDay = uiState.dayToRemove
         if (removeDay != null) {
+            val dayName = stringResource(removeDay.labelRes)
             PlanConfirmDialog(
-                title = "إزالة يوم ${removeDay.label}",
-                message = "سيتم حذف وجبات يوم ${removeDay.label} من الخطة. هل تريدين المتابعة؟",
-                confirmText = "إزالة",
-                dismissText = "إلغاء",
-                onConfirm = {
-                    plan = plan.copy(meals = plan.meals - removeDay)
-                    dayToRemove = null
-                },
-                onDismiss = { dayToRemove = null }
+                title = stringResource(R.string.plan_remove_day_title, dayName),
+                message = stringResource(R.string.plan_remove_day_message, dayName),
+                confirmText = stringResource(R.string.plan_remove),
+                dismissText = stringResource(R.string.plan_cancel),
+                onConfirm = onConfirmRemoveDay,
+                onDismiss = onDismissRemoveDay
             )
         }
 
-        if (showUnsavedDialog) {
+        if (uiState.showUnsavedDialog) {
             PlanConfirmDialog(
-                title = "تعديلات غير محفوظة",
-                message = "لديك تغييرات لم تُحفظ في الخطة. هل تريدين مغادرة الصفحة دون حفظ؟",
-                confirmText = "مغادرة دون حفظ",
-                dismissText = "متابعة التعديل",
-                onConfirm = {
-                    showUnsavedDialog = false
-                    navController.popBackStack()
-                },
-                onDismiss = { showUnsavedDialog = false }
+                title = stringResource(R.string.plan_unsaved_title),
+                message = stringResource(R.string.plan_unsaved_message),
+                confirmText = stringResource(R.string.plan_leave_without_saving),
+                dismissText = stringResource(R.string.plan_keep_editing),
+                onConfirm = onLeaveWithoutSaving,
+                onDismiss = onDismissUnsavedDialog
             )
         }
     }
@@ -332,19 +333,27 @@ fun MealViewCard(meal: Meal, onEditClick: () -> Unit) {
         Column(modifier = Modifier.weight(1f)) {
             Text(text = meal.name, color = JathrTextMain, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Text(
-                text = "${meal.time.ifEmpty { "--:--" }} · ${meal.calories} سعرة",
+                text = stringResource(
+                    R.string.plan_meal_time_calories,
+                    meal.time.ifEmpty { stringResource(R.string.plan_meal_time_empty) },
+                    meal.calories
+                ),
                 color = JathrTextSecondary,
                 fontSize = 12.sp
             )
             Text(
-                text = meal.items.ifEmpty { "لم تُكتب الوجبة بعد" },
+                text = meal.items.ifEmpty { stringResource(R.string.plan_meal_not_written) },
                 color = JathrTextMain,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(top = 8.dp)
             )
             if (meal.alternatives.isNotEmpty()) {
-                Text(text = "البدائل: ${meal.alternatives}", color = JathrTextSecondary, fontSize = 12.sp)
+                Text(
+                    text = stringResource(R.string.plan_meal_alternatives, meal.alternatives),
+                    color = JathrTextSecondary,
+                    fontSize = 12.sp
+                )
             }
         }
 
@@ -357,7 +366,7 @@ fun MealViewCard(meal: Meal, onEditClick: () -> Unit) {
         ) {
             Icon(
                 imageVector = Icons.Outlined.Edit,
-                contentDescription = "تعديل",
+                contentDescription = stringResource(R.string.plan_edit_meal_desc, meal.name),
                 tint = JathrPrimary,
                 modifier = Modifier.size(18.dp)
             )
@@ -382,8 +391,8 @@ fun MealEditCard(meal: Meal, onChange: (Meal) -> Unit, onDone: () -> Unit, onDel
             OutlinedTextField(
                 value = meal.time,
                 onValueChange = { text -> onChange(meal.copy(time = text)) },
-                label = { Text("الوقت") },
-                placeholder = { Text("8:00 ص") },
+                label = { Text(stringResource(R.string.plan_time_label)) },
+                placeholder = { Text(stringResource(R.string.plan_time_placeholder)) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 colors = planFieldColors(),
@@ -395,7 +404,7 @@ fun MealEditCard(meal: Meal, onChange: (Meal) -> Unit, onDone: () -> Unit, onDel
                     val number = text.filter { it.isDigit() }.take(4)
                     onChange(meal.copy(calories = number.toIntOrNull() ?: 0))
                 },
-                label = { Text("السعرات") },
+                label = { Text(stringResource(R.string.plan_calories_label)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 shape = RoundedCornerShape(14.dp),
@@ -407,7 +416,7 @@ fun MealEditCard(meal: Meal, onChange: (Meal) -> Unit, onDone: () -> Unit, onDel
         OutlinedTextField(
             value = meal.items,
             onValueChange = { text -> onChange(meal.copy(items = text)) },
-            label = { Text("مكونات الوجبة") },
+            label = { Text(stringResource(R.string.plan_items_label)) },
             shape = RoundedCornerShape(14.dp),
             colors = planFieldColors(),
             modifier = Modifier.fillMaxWidth()
@@ -416,7 +425,7 @@ fun MealEditCard(meal: Meal, onChange: (Meal) -> Unit, onDone: () -> Unit, onDel
         OutlinedTextField(
             value = meal.alternatives,
             onValueChange = { text -> onChange(meal.copy(alternatives = text)) },
-            label = { Text("البدائل") },
+            label = { Text(stringResource(R.string.plan_alternatives_label)) },
             shape = RoundedCornerShape(14.dp),
             colors = planFieldColors(),
             modifier = Modifier.fillMaxWidth()
@@ -428,11 +437,11 @@ fun MealEditCard(meal: Meal, onChange: (Meal) -> Unit, onDone: () -> Unit, onDel
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = JathrPrimary)
             ) {
-                Text("تم")
+                Text(stringResource(R.string.plan_done))
             }
             Spacer(modifier = Modifier.weight(1f))
             TextButton(onClick = onDelete) {
-                Text(text = "حذف الوجبة", color = PlanRed)
+                Text(text = stringResource(R.string.plan_delete_meal), color = PlanRed)
             }
         }
     }

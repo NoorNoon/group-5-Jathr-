@@ -34,7 +34,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import com.example.jather.data.PlanRepository
 import com.example.jather.data.model.Client
 import com.example.jather.data.model.DietPlan
 import com.example.jather.data.model.PlanStatus
@@ -52,27 +51,61 @@ import com.example.jather.ui.theme.JathrLavender
 import com.example.jather.ui.theme.JathrTextMain
 import com.example.jather.ui.theme.JathrTextSecondary
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.Icon
 import com.example.jather.ui.theme.JathrPrimary
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.jather.R
 
 @Composable
-fun PlansListScreen(navController: NavController) {
-    var filter by remember { mutableStateOf<PlanStatus?>(null) }
-    var selectedClient by remember { mutableStateOf<Client?>(null) }
+fun PlansListRoute(
+    navController: NavController,
+    viewModel: PlansListViewModel = viewModel()
+) {
+    val uiState by viewModel.uiState.collectAsState()
     var menuOpen by remember { mutableStateOf(false) }
-    val scrollState = rememberScrollState()
 
-    val client = selectedClient
-    val clientPlans = PlanRepository.plans.filter { client == null || it.clientId == client.id }
-    val draftsCount = clientPlans.count { it.status == PlanStatus.DRAFT }
-    val shownPlans = clientPlans
-        .filter { filter == null || it.status == filter }
-        .sortedBy { it.status }
+    PlansListScreen(
+        navController = navController,
+        uiState = uiState,
+        menuOpen = menuOpen,
+        onMenuOpenChange = { menuOpen = it },
+        onFilterChange = viewModel::onFilterChange,
+        onClientSelected = { client ->
+            viewModel.onClientSelected(client)
+            menuOpen = false
+        },
+        onPlanClick = { plan ->
+            if (plan.status == PlanStatus.DRAFT) {
+                navController.navigateToPlanEditor(plan.clientId)
+            } else {
+                navController.navigateToPlanPreview(plan.clientId)
+            }
+        },
+        onCreatePlan = { client -> navController.navigateToPlanEditor(client.id) }
+    )
+}
+
+@Composable
+fun PlansListScreen(
+    navController: NavController,
+    uiState: PlansListUiState,
+    menuOpen: Boolean,
+    onMenuOpenChange: (Boolean) -> Unit,
+    onFilterChange: (PlanStatus?) -> Unit,
+    onClientSelected: (Client?) -> Unit,
+    onPlanClick: (DietPlan) -> Unit,
+    onCreatePlan: (Client) -> Unit
+) {
+    val scrollState = rememberScrollState()
+    val client = uiState.selectedClient
 
     RtlScreen {
         JathrScaffold(
-            title = "الخطط الغذائية",
+            title = stringResource(R.string.plan_list_title),
             navController = navController,
             showBackButton = true,
             showBottomBar = false
@@ -94,16 +127,20 @@ fun PlansListScreen(navController: NavController) {
                         modifier = Modifier.padding(horizontal = 18.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        PlanChip(text = "الكل", selected = filter == null, onClick = { filter = null })
                         PlanChip(
-                            text = "مسودة ($draftsCount)",
-                            selected = filter == PlanStatus.DRAFT,
-                            onClick = { filter = PlanStatus.DRAFT }
+                            text = stringResource(R.string.plan_filter_all),
+                            selected = uiState.filter == null,
+                            onClick = { onFilterChange(null) }
                         )
                         PlanChip(
-                            text = "منشورة",
-                            selected = filter == PlanStatus.PUBLISHED,
-                            onClick = { filter = PlanStatus.PUBLISHED }
+                            text = stringResource(R.string.plan_filter_drafts, uiState.draftsCount),
+                            selected = uiState.filter == PlanStatus.DRAFT,
+                            onClick = { onFilterChange(PlanStatus.DRAFT) }
+                        )
+                        PlanChip(
+                            text = stringResource(R.string.plan_filter_published),
+                            selected = uiState.filter == PlanStatus.PUBLISHED,
+                            onClick = { onFilterChange(PlanStatus.PUBLISHED) }
                         )
                     }
 
@@ -114,40 +151,46 @@ fun PlansListScreen(navController: NavController) {
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(Color.White)
                                 .border(1.dp, JathrBorder, RoundedCornerShape(14.dp))
-                                .clickable { menuOpen = true }
+                                .clickable { onMenuOpenChange(true) }
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(text = "اختيار اسم العميل", color = JathrTextSecondary, fontSize = 11.sp)
-                                Text(text = client?.name ?: "كل العملاء", color = JathrTextMain, fontSize = 14.sp)
+                                Text(
+                                    text = stringResource(R.string.plan_choose_client_label),
+                                    color = JathrTextSecondary,
+                                    fontSize = 11.sp
+                                )
+                                Text(
+                                    text = client?.name ?: stringResource(R.string.plan_all_clients),
+                                    color = JathrTextMain,
+                                    fontSize = 14.sp
+                                )
                             }
-                            Text(text = "▾", color = JathrTextSecondary, fontSize = 18.sp)
+                            Icon(
+                                imageVector = Icons.Outlined.ArrowDropDown,
+                                contentDescription = stringResource(R.string.plan_choose_client_desc),
+                                tint = JathrTextSecondary
+                            )
                         }
 
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { onMenuOpenChange(false) }) {
                             DropdownMenuItem(
-                                text = { Text("كل العملاء") },
-                                onClick = {
-                                    selectedClient = null
-                                    menuOpen = false
-                                }
+                                text = { Text(stringResource(R.string.plan_all_clients)) },
+                                onClick = { onClientSelected(null) }
                             )
-                            for (item in PlanRepository.clients) {
+                            for (item in uiState.clients) {
                                 DropdownMenuItem(
                                     text = { Text(item.name) },
-                                    onClick = {
-                                        selectedClient = item
-                                        menuOpen = false
-                                    }
+                                    onClick = { onClientSelected(item) }
                                 )
                             }
                         }
                     }
 
-                    if (shownPlans.isEmpty()) {
+                    if (uiState.plans.isEmpty()) {
                         Text(
-                            text = "لا توجد خطط هنا حالياً",
+                            text = stringResource(R.string.plan_list_empty),
                             color = JathrTextSecondary,
                             textAlign = TextAlign.Center,
                             modifier = Modifier
@@ -155,22 +198,13 @@ fun PlansListScreen(navController: NavController) {
                                 .padding(vertical = 40.dp)
                         )
                     } else {
-                        for (plan in shownPlans) {
-                            PlanRow(
-                                plan = plan,
-                                onClick = {
-                                    if (plan.status == PlanStatus.DRAFT) {
-                                        navController.navigateToPlanEditor(plan.clientId)
-                                    } else {
-                                        navController.navigateToPlanPreview(plan.clientId)
-                                    }
-                                }
-                            )
+                        for (plan in uiState.plans) {
+                            PlanRow(plan = plan, onClick = { onPlanClick(plan) })
                         }
                     }
 
                     Text(
-                        text = "يرى العميل النسخة المنشورة فقط، أما المسودات فتبقى لديك.",
+                        text = stringResource(R.string.plan_list_hint),
                         color = JathrTextSecondary,
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center,
@@ -181,7 +215,7 @@ fun PlansListScreen(navController: NavController) {
 
                     if (client == null) {
                         Text(
-                            text = "اختاري العميل أولاً لإنشاء خطة جديدة",
+                            text = stringResource(R.string.plan_choose_client_first),
                             color = JathrTextSecondary,
                             fontSize = 12.sp,
                             textAlign = TextAlign.Center,
@@ -190,9 +224,9 @@ fun PlansListScreen(navController: NavController) {
                     }
 
                     PlanPrimaryButton(
-                        text = "إنشاء خطة جديدة",
+                        text = stringResource(R.string.plan_create_new),
                         enabled = client != null,
-                        onClick = { if (client != null) navController.navigateToPlanEditor(client.id) },
+                        onClick = { if (client != null) onCreatePlan(client) },
                         modifier = Modifier.padding(horizontal = 18.dp)
                     )
                 }
@@ -211,9 +245,9 @@ fun PlansListScreen(navController: NavController) {
 @Composable
 fun PlanRow(plan: DietPlan, onClick: () -> Unit) {
     val details = if (plan.days().isEmpty()) {
-        "الأسبوع ${plan.week} · لم تُعبّأ بعد"
+        stringResource(R.string.plan_row_empty, plan.week)
     } else {
-        "الأسبوع ${plan.week} · ${plan.averageCalories()} سعرة"
+        stringResource(R.string.plan_row_details, plan.week, plan.averageCalories())
     }
 
     Row(
@@ -235,7 +269,7 @@ fun PlanRow(plan: DietPlan, onClick: () -> Unit) {
         ) {
             Icon(
                 imageVector = Icons.Outlined.Description,
-                contentDescription = null,
+                contentDescription = stringResource(R.string.plan_row_icon_desc, plan.clientName),
                 tint = JathrPrimary,
                 modifier = Modifier.size(20.dp)
             )

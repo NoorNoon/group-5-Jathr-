@@ -54,7 +54,7 @@ fun AppNavigation() {
         composable(Screen.AssessmentStep2.route) { AssessmentStep2Screen(navController) }
         composable(Screen.AssessmentStep3.route) { AssessmentStep3Screen(navController) }
         composable(Screen.Appointments.route) { AppointmentsScreen(navController) }
-        composable(Screen.NutritionPlan.route) { NutritionPlanScreen(navController) }
+        composable(Screen.NutritionPlan.route) { NutritionPlanRoute(navController) }
         composable(Screen.BookAppointment.route) {
             if (SessionRole.isSpecialist) {
                 androidx.compose.runtime.LaunchedEffect(Unit) {

@@ -17,8 +17,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import com.example.jather.data.PlanRepository
+import com.example.jather.R
 import com.example.jather.data.model.WeekDay
 import com.example.jather.navigation.Screen
 import com.example.jather.ui.components.JathrBottomBar
@@ -35,13 +37,39 @@ private val MainText = Color(0xFF34263E)
 private val MutedText = Color(0xFF8A8095)
 
 @Composable
-fun NutritionPlanScreen(navController: NavController) {
-    var selectedDay by remember { mutableStateOf<WeekDay?>(null) }
-    val scrollState = rememberScrollState()
+fun NutritionPlanRoute(
+    navController: NavController,
+    viewModel: NutritionPlanViewModel = viewModel()
+) {
+    val uiState by viewModel.uiState.collectAsState()
 
-    val plan = PlanRepository.latestPublishedPlanFor(
-        PlanRepository.CURRENT_CLIENT_ID
+    NutritionPlanScreen(
+        navController = navController,
+        uiState = uiState,
+        onDaySelected = viewModel::onDaySelected,
+        onWeeklyFollowUpClick = {
+            navController.navigate(Screen.WeeklyFollowUp.route) {
+                launchSingleTop = true
+            }
+        },
+        onProgressClick = {
+            navController.navigate(Screen.Progress.route) {
+                launchSingleTop = true
+            }
+        }
     )
+}
+
+@Composable
+fun NutritionPlanScreen(
+    navController: NavController,
+    uiState: NutritionPlanUiState,
+    onDaySelected: (WeekDay) -> Unit,
+    onWeeklyFollowUpClick: () -> Unit,
+    onProgressClick: () -> Unit
+) {
+    val scrollState = rememberScrollState()
+    val plan = uiState.plan
 
     CompositionLocalProvider(
         LocalLayoutDirection provides LayoutDirection.Rtl
@@ -61,20 +89,20 @@ fun NutritionPlanScreen(navController: NavController) {
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "جذر",
+                        text = stringResource(R.string.jathr_brand),
                         color = JathrPrimary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        text = "خطتي الغذائية",
+                        text = stringResource(R.string.client_plan_title),
                         color = MainText,
                         fontWeight = FontWeight.Bold,
                         fontSize = 22.sp
                     )
                     Text(
-                        text = "وجباتك اليومية وتوصيات الأخصائي",
+                        text = stringResource(R.string.client_plan_subtitle),
                         color = MutedText,
                         fontSize = 12.sp
                     )
@@ -95,22 +123,20 @@ fun NutritionPlanScreen(navController: NavController) {
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            "لا توجد خطة غذائية منشورة",
+                            stringResource(R.string.client_plan_empty_title),
                             fontWeight = FontWeight.Bold,
                             fontSize = 19.sp,
                             color = MainText
                         )
                         Text(
-                            "ستظهر خطتك هنا بعد أن ينشرها الأخصائي.",
+                            stringResource(R.string.client_plan_empty_message),
                             color = MutedText,
                             textAlign = TextAlign.Center
                         )
                     }
                 } else {
                     val days = plan.days()
-                    val currentDay =
-                        selectedDay?.takeIf { it in days }
-                            ?: days.firstOrNull()
+                    val currentDay = uiState.currentDay
 
                     Column(
                         modifier = Modifier
@@ -124,7 +150,7 @@ fun NutritionPlanScreen(navController: NavController) {
                         if (currentDay != null) {
                             JathrPlanCard {
                                 Text(
-                                    "السعرات اليومية",
+                                    stringResource(R.string.client_plan_daily_calories),
                                     fontWeight = FontWeight.SemiBold,
                                     color = MainText
                                 )
@@ -136,7 +162,7 @@ fun NutritionPlanScreen(navController: NavController) {
                         }
 
                         Text(
-                            "اختر اليوم",
+                            stringResource(R.string.client_plan_choose_day),
                             fontWeight = FontWeight.Bold,
                             color = MainText,
                             fontSize = 16.sp
@@ -146,12 +172,12 @@ fun NutritionPlanScreen(navController: NavController) {
                             PlanDayTabs(
                                 days = days,
                                 selectedDay = currentDay,
-                                onDayClick = { selectedDay = it }
+                                onDayClick = onDaySelected
                             )
                         }
 
                         Text(
-                            "وجبات اليوم",
+                            stringResource(R.string.client_plan_day_meals),
                             fontWeight = FontWeight.Bold,
                             color = MainText,
                             fontSize = 16.sp
@@ -163,7 +189,7 @@ fun NutritionPlanScreen(navController: NavController) {
                             if (meals.isEmpty()) {
                                 JathrPlanCard {
                                     Text(
-                                        "لا توجد وجبات لهذا اليوم.",
+                                        stringResource(R.string.client_plan_no_meals),
                                         color = MutedText
                                     )
                                 }
@@ -176,7 +202,7 @@ fun NutritionPlanScreen(navController: NavController) {
 
                         JathrPlanCard {
                             Text(
-                                "ملاحظات الأخصائي",
+                                stringResource(R.string.client_plan_notes_title),
                                 fontWeight = FontWeight.Bold,
                                 color = MainText
                             )
@@ -190,37 +216,25 @@ fun NutritionPlanScreen(navController: NavController) {
                                 Arrangement.spacedBy(10.dp)
                         ) {
                             Button(
-                                onClick = {
-                                    navController.navigate(
-                                        Screen.WeeklyFollowUp.route
-                                    ) {
-                                        launchSingleTop = true
-                                    }
-                                },
+                                onClick = onWeeklyFollowUpClick,
                                 modifier = Modifier.weight(1f),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = JathrPrimary
                                 )
                             ) {
                                 Text(
-                                    "المتابعة الأسبوعية",
+                                    stringResource(R.string.client_plan_weekly_followup),
                                     fontSize = 12.sp,
                                     maxLines = 1
                                 )
                             }
 
                             OutlinedButton(
-                                onClick = {
-                                    navController.navigate(
-                                        Screen.Progress.route
-                                    ) {
-                                        launchSingleTop = true
-                                    }
-                                },
+                                onClick = onProgressClick,
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text(
-                                    "تقدمي",
+                                    stringResource(R.string.client_plan_progress),
                                     color = JathrPrimary
                                 )
                             }

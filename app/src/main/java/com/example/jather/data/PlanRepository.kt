@@ -1,42 +1,70 @@
 package com.example.jather.data
 
-import androidx.compose.runtime.mutableStateListOf
+import android.content.Context
+import com.example.jather.data.local.JathrDatabase
+import com.example.jather.data.local.PlanDao
+import com.example.jather.data.local.toDietPlan
+import com.example.jather.data.local.toEntity
+import com.example.jather.data.local.toMealEntities
 import com.example.jather.data.model.Client
 import com.example.jather.data.model.DietPlan
 import com.example.jather.data.model.Meal
 import com.example.jather.data.model.PlanStatus
 import com.example.jather.data.model.WeekDay
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 object PlanRepository {
 
     const val CURRENT_CLIENT_ID = DemoData.CURRENT_CLIENT_ID
 
-    // Same clients as the rest of the app (see DemoData)
     val clients = DemoData.clients.map { Client(it.id, it.name) }
 
-    private var lastMealId = 0
+    private lateinit var dao: PlanDao
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    val plans = mutableStateListOf<DietPlan>()
+    private val _plans = MutableStateFlow<List<DietPlan>>(emptyList())
+    val plans: StateFlow<List<DietPlan>> = _plans.asStateFlow()
 
-    init {
-        plans.addAll(samplePlans())
+    private val _isLoaded = MutableStateFlow(false)
+    val isLoaded: StateFlow<Boolean> = _isLoaded.asStateFlow()
+
+    private var lastLocalMealId = 0
+
+    fun init(context: Context) {
+        if (::dao.isInitialized) return
+        dao = JathrDatabase.getInstance(context).planDao()
+        scope.launch {
+            if (dao.countPlans() == 0) {
+                samplePlans().forEach { savePlan(it) }
+            }
+            dao.observePlans().collect { rows ->
+                _plans.value = rows.map { it.toDietPlan() }
+                _isLoaded.value = true
+            }
+        }
     }
 
     fun newMealId(): Int {
-        lastMealId++
-        return lastMealId
+        lastLocalMealId--
+        return lastLocalMealId
     }
 
     fun getClient(clientId: Int): Client? {
         return clients.find { it.id == clientId }
     }
 
-    fun latestPlanFor(clientId: Int): DietPlan? {
-        return plans.filter { it.clientId == clientId }.maxByOrNull { it.week }
+    fun latestPlanFor(clientId: Int, allPlans: List<DietPlan> = _plans.value): DietPlan? {
+        return allPlans.filter { it.clientId == clientId }.maxByOrNull { it.week }
     }
 
-    fun latestPublishedPlanFor(clientId: Int): DietPlan? {
-        return plans
+    fun latestPublishedPlanFor(clientId: Int, allPlans: List<DietPlan> = _plans.value): DietPlan? {
+        return allPlans
             .filter { it.clientId == clientId && it.status == PlanStatus.PUBLISHED }
             .maxByOrNull { it.week }
     }
@@ -58,22 +86,16 @@ object PlanRepository {
     }
 
     private fun nextPlanId(): Int {
-        val maxId = plans.maxOfOrNull { it.id } ?: 0
+        val maxId = _plans.value.maxOfOrNull { it.id } ?: 0
         return maxId + 1
     }
 
-    fun savePlan(plan: DietPlan) {
-        val index = plans.indexOfFirst { it.id == plan.id }
-        if (index == -1) {
-            plans.add(plan)
-        } else {
-            plans[index] = plan
-        }
+    suspend fun savePlan(plan: DietPlan) {
+        dao.savePlanWithMeals(plan.toEntity(), plan.toMealEntities())
     }
 
-    fun publishPlan(planId: Int) {
-        val plan = plans.find { it.id == planId } ?: return
-        savePlan(plan.copy(status = PlanStatus.PUBLISHED))
+    suspend fun publishPlan(planId: Int) {
+        dao.updateStatus(planId, PlanStatus.PUBLISHED.name)
     }
 
     private fun sampleDay(): List<Meal> {
