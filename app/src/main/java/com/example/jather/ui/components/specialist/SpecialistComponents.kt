@@ -208,7 +208,6 @@ fun SpecialistScrollBar(scrollState: ScrollState, modifier: Modifier = Modifier)
 
 @Composable
 fun SpecialistBottomNav(navController: NavController, selectedIndex: Int = 1) {
-    // Same shared bar as every other screen (selectedIndex is kept for existing callers)
     JathrBottomBar(navController)
 }
 

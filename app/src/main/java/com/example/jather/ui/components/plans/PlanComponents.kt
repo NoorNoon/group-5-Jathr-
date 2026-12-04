@@ -60,6 +60,8 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.size
+import com.example.jather.R
+import androidx.compose.ui.res.stringResource
 
 val PlanBackground = Color(0xFFF7F4FB)
 val PlanGreen = Color(0xFF1E6B3E)
@@ -114,7 +116,7 @@ fun PlanDayTabs(
     ) {
         for (day in days) {
             PlanChip(
-                text = day.label,
+                text = stringResource(day.labelRes),
                 selected = day == selectedDay,
                 onClick = { onDayClick(day) },
                 modifier = Modifier.widthIn(min = 64.dp)
@@ -141,7 +143,7 @@ fun PlanDaySelector(
         ) {
             for (day in firstRow) {
                 PlanChip(
-                    text = day.label,
+                    text = stringResource(day.labelRes),
                     selected = day in selectedDays,
                     onClick = { onDayClick(day) },
                     modifier = Modifier.weight(1f)
@@ -155,7 +157,7 @@ fun PlanDaySelector(
         ) {
             for (day in secondRow) {
                 PlanChip(
-                    text = day.label,
+                    text = stringResource(day.labelRes),
                     selected = day in selectedDays,
                     onClick = { onDayClick(day) },
                     modifier = Modifier.weight(1f)
@@ -212,7 +214,7 @@ fun PlanStatusChip(status: PlanStatus) {
     val textColor = if (status == PlanStatus.DRAFT) JathrPrimary else PlanGreen
     val backgroundColor = if (status == PlanStatus.DRAFT) JathrLavender else PlanLightGreen
     Text(
-        text = status.label,
+        text = stringResource(status.labelRes),
         color = textColor,
         fontSize = 11.sp,
         modifier = Modifier
@@ -229,20 +231,19 @@ fun PlanTotalCalories(calories: Int) {
     ) {
         Icon(
             imageVector = Icons.Outlined.LocalFireDepartment,
-            contentDescription = null,
+            contentDescription = stringResource(R.string.plan_calories_icon_desc),
             tint = JathrPrimary,
             modifier = Modifier.size(16.dp)
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
-            text = "إجمالي السعرات اليومية: $calories",
+            text = stringResource(R.string.plan_total_calories, calories),
             color = JathrTextSecondary,
             fontSize = 12.sp
         )
     }
 }
 
-// Icon shown next to each meal name
 private fun mealIcon(name: String): ImageVector = when (name) {
     "الفطور" -> Icons.Outlined.FreeBreakfast
     "الغداء" -> Icons.Outlined.LunchDining
@@ -269,7 +270,7 @@ fun PlanMealCard(meal: Meal) {
             ) {
                 Icon(
                     imageVector = mealIcon(meal.name),
-                    contentDescription = null,
+                    contentDescription = meal.name,
                     tint = JathrPrimary,
                     modifier = Modifier.size(18.dp)
                 )
@@ -298,13 +299,13 @@ fun PlanNotesBox(notes: String) {
     ) {
         Icon(
             imageVector = Icons.Outlined.Info,
-            contentDescription = null,
+            contentDescription = stringResource(R.string.plan_notes_icon_desc),
             tint = PlanGreen,
             modifier = Modifier.size(18.dp)
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = if (notes.isEmpty()) "ملاحظات الأخصائي: لا توجد ملاحظات" else "ملاحظات الأخصائي: $notes",
+            text = if (notes.isEmpty()) stringResource(R.string.plan_notes_empty) else stringResource(R.string.plan_notes_with_text, notes),
             color = PlanGreen,
             fontSize = 13.sp
         )

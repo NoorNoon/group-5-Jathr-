@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="day_sun">الأحد</string>
+    <string name="day_mon">الاثنين</string>
+    <string name="day_tue">الثلاثاء</string>
+    <string name="day_wed">الأربعاء</string>
+    <string name="day_thu">الخميس</string>
+    <string name="day_fri">الجمعة</string>
+    <string name="day_sat">السبت</string>
+
+    <string name="plan_status_draft">مسودة</string>
+    <string name="plan_status_published">منشورة</string>
+
+    <string-array name="plan_meal_names">
+        <item>الفطور</item>
+        <item>وجبة خفيفة</item>
+        <item>الغداء</item>
+        <item>العشاء</item>
+    </string-array>
+    <string name="plan_extra_meal">وجبة إضافية</string>
+
+    <string name="plan_list_title">الخطط الغذائية</string>
+    <string name="plan_filter_all">الكل</string>
+    <string name="plan_filter_drafts">مسودة (%1$d)</string>
+    <string name="plan_filter_published">منشورة</string>
+    <string name="plan_choose_client_label">اختيار اسم العميل</string>
+    <string name="plan_all_clients">كل العملاء</string>
+    <string name="plan_choose_client_desc">فتح قائمة العملاء</string>
+    <string name="plan_list_empty">لا توجد خطط هنا حالياً</string>
+    <string name="plan_list_hint">يرى العميل النسخة المنشورة فقط، أما المسودات فتبقى لديك.</string>
+    <string name="plan_choose_client_first">اختاري العميل أولاً لإنشاء خطة جديدة</string>
+    <string name="plan_create_new">إنشاء خطة جديدة</string>
+    <string name="plan_row_empty">الأسبوع %1$d · لم تُعبّأ بعد</string>
+    <string name="plan_row_details">الأسبوع %1$d · %2$d سعرة</string>
+    <string name="plan_row_icon_desc">خطة %1$s</string>
+
+    <string name="plan_editor_title">محرر الخطة — %1$s</string>
+    <string name="plan_days_title">أيام الخطة</string>
+    <string name="plan_days_subtitle">حددي الأيام التي تشملها خطة الأسبوع %1$d</string>
+    <string name="plan_no_days">لم تُحدد أي أيام بعد.\nاختاري يوماً واحداً على الأقل لبدء جدول الوجبات.</string>
+    <string name="plan_daily_calories_label">إجمالي السعرات اليومية</string>
+    <string name="plan_add_meal">+ إضافة وجبة</string>
+    <string name="plan_notes_label">ملاحظات الأخصائي للعميل</string>
+    <string name="plan_preview_button">معاينة</string>
+    <string name="plan_save_draft">حفظ مسودة</string>
+    <string name="plan_draft_saved">تم حفظ المسودة</string>
+    <string name="plan_remove_day_title">إزالة يوم %1$s</string>
+    <string name="plan_remove_day_message">سيتم حذف وجبات يوم %1$s من الخطة. هل تريدين المتابعة؟</string>
+    <string name="plan_remove">إزالة</string>
+    <string name="plan_cancel">إلغاء</string>
+    <string name="plan_unsaved_title">تعديلات غير محفوظة</string>
+    <string name="plan_unsaved_message">لديك تغييرات لم تُحفظ في الخطة. هل تريدين مغادرة الصفحة دون حفظ؟</string>
+    <string name="plan_leave_without_saving">مغادرة دون حفظ</string>
+    <string name="plan_keep_editing">متابعة التعديل</string>
+
+    <string name="plan_meal_time_calories">%1$s · %2$d سعرة</string>
+    <string name="plan_meal_time_empty">--:--</string>
+    <string name="plan_meal_not_written">لم تُكتب الوجبة بعد</string>
+    <string name="plan_meal_alternatives">البدائل: %1$s</string>
+    <string name="plan_edit_meal_desc">تعديل %1$s</string>
+    <string name="plan_time_label">الوقت</string>
+    <string name="plan_time_placeholder">8:00 ص</string>
+    <string name="plan_calories_label">السعرات</string>
+    <string name="plan_items_label">مكونات الوجبة</string>
+    <string name="plan_alternatives_label">البدائل</string>
+    <string name="plan_done">تم</string>
+    <string name="plan_delete_meal">حذف الوجبة</string>
+
+    <string name="plan_not_found">لم يتم العثور على الخطة</string>
+    <string name="plan_published_title">الخطة المنشورة</string>
+    <string name="plan_preview_title">معاينة قبل النشر</string>
+    <string name="plan_published_banner">هذه الخطة منشورة ويراها %1$s الآن</string>
+    <string name="plan_preview_banner">هكذا ستظهر الخطة للعميل بعد النشر</string>
+    <string name="plan_back_to_plans">العودة إلى الخطط</string>
+    <string name="plan_publish_button">نشر الخطة للعميل</string>
+    <string name="plan_back_to_edit">رجوع للتعديل</string>
+    <string name="plan_publish_dialog_title">نشر الخطة للعميل؟</string>
+    <string name="plan_publish_dialog_message">ستظهر النسخة المنشورة لـ%1$s فوراً ويصلها إشعار بذلك.</string>
+    <string name="plan_publish_now">نشر الآن</string>
+    <string name="plan_published_done_title">تم النشر</string>
+    <string name="plan_published_success">تم نشر الخطة بنجاح</string>
+    <string name="plan_published_success_message">أرسلنا إشعاراً إلى %1$s، وأصبحت الخطة ظاهرة لها في صفحة خطتي.</string>
+    <string name="plan_summary_client">العميل</string>
+    <string name="plan_summary_plan">الخطة</string>
+
+    <string name="plan_total_calories">إجمالي السعرات اليومية: %1$d</string>
+    <string name="plan_calories_icon_desc">السعرات</string>
+    <string name="plan_notes_with_text">ملاحظات الأخصائي: %1$s</string>
+    <string name="plan_notes_empty">ملاحظات الأخصائي: لا توجد ملاحظات</string>
+    <string name="plan_notes_icon_desc">ملاحظات الأخصائي</string>
+    <string name="plan_info_icon_desc">معلومة</string>
+
+    <string name="client_plan_title">خطتي الغذائية</string>
+    <string name="client_plan_subtitle">وجباتك اليومية وتوصيات الأخصائي</string>
+    <string name="client_plan_empty_title">لا توجد خطة غذائية منشورة</string>
+    <string name="client_plan_empty_message">ستظهر خطتك هنا بعد أن ينشرها الأخصائي.</string>
+    <string name="client_plan_daily_calories">السعرات اليومية</string>
+    <string name="client_plan_choose_day">اختر اليوم</string>
+    <string name="client_plan_day_meals">وجبات اليوم</string>
+    <string name="client_plan_no_meals">لا توجد وجبات لهذا اليوم.</string>
+    <string name="client_plan_notes_title">ملاحظات الأخصائي</string>
+    <string name="client_plan_weekly_followup">المتابعة الأسبوعية</string>
+    <string name="client_plan_progress">تقدمي</string>
+</resources>

@@ -48,8 +48,6 @@ fun NavController.navigateToBookAppointment() = navigate(Screen.BookAppointment.
 
 private fun currentClientName(): String = DemoData.currentClientName
 
-// Demo data for the home screen (same people as DemoData, and the client's note comes
-// from the plan the specialist published). Replace with real data from Firebase later.
 private fun demoHomeState(isSpecialist: Boolean): SharedHomeUiState {
     if (isSpecialist) {
         return SharedHomeUiState(
@@ -104,8 +102,6 @@ private fun demoHomeState(isSpecialist: Boolean): SharedHomeUiState {
 @Composable
 private fun SharedHomeRoute(navController: NavController) {
     // TODO: logic - I will write it (replace with ViewModel and real role from Firestore)
-    // The demo client is the same one the plans screens use (PlanRepository.CURRENT_CLIENT_ID),
-    // so the name on the home screen matches the plan the specialist published.
     val clientFirstName = currentClientName().substringBefore(" ")
     val uiState = if (SessionRole.hasDemoData) {
         demoHomeState(SessionRole.isSpecialist).copy(

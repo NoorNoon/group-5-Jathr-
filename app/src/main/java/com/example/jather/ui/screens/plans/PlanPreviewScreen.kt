@@ -18,9 +18,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -29,7 +26,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import com.example.jather.data.PlanRepository
 import com.example.jather.data.model.DietPlan
 import com.example.jather.data.model.PlanStatus
 import com.example.jather.data.model.WeekDay
@@ -52,33 +48,75 @@ import com.example.jather.ui.theme.JathrLavender
 import com.example.jather.ui.theme.JathrPrimary
 import com.example.jather.ui.theme.JathrTextMain
 import com.example.jather.ui.theme.JathrTextSecondary
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.jather.R
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 
 @Composable
-fun PlanPreviewScreen(navController: NavController, clientId: Int) {
-    var selectedDay by remember { mutableStateOf<WeekDay?>(null) }
-    var showPublishDialog by remember { mutableStateOf(false) }
-    var justPublished by remember { mutableStateOf(false) }
-    val scrollState = rememberScrollState()
+fun PlanPreviewRoute(
+    navController: NavController,
+    viewModel: PlanPreviewViewModel = viewModel()
+) {
+    val uiState by viewModel.uiState.collectAsState()
 
-    val plan = PlanRepository.latestPlanFor(clientId)
+    if (uiState.isLoading) return
+
+    val plan = uiState.plan
     if (plan == null) {
-        Text(text = "لم يتم العثور على الخطة", modifier = Modifier.padding(32.dp))
+        Text(text = stringResource(R.string.plan_not_found), modifier = Modifier.padding(32.dp))
         return
     }
 
-    if (justPublished) {
-        PublishedSuccess(navController = navController, plan = plan)
+    if (uiState.justPublished) {
+        PublishedSuccess(
+            navController = navController,
+            plan = plan,
+            onBackToPlans = { navController.navigateBackToPlans() }
+        )
         return
     }
 
+    PlanPreviewScreen(
+        navController = navController,
+        uiState = uiState,
+        plan = plan,
+        onDaySelected = viewModel::onDaySelected,
+        onPublishClick = viewModel::onPublishClick,
+        onConfirmPublish = viewModel::onConfirmPublish,
+        onDismissPublishDialog = viewModel::onDismissPublishDialog,
+        onBackToPlans = { navController.navigateBackToPlans() },
+        onBackToEdit = { navController.popBackStack() }
+    )
+}
+
+@Composable
+fun PlanPreviewScreen(
+    navController: NavController,
+    uiState: PlanPreviewUiState,
+    plan: DietPlan,
+    onDaySelected: (WeekDay) -> Unit,
+    onPublishClick: () -> Unit,
+    onConfirmPublish: () -> Unit,
+    onDismissPublishDialog: () -> Unit,
+    onBackToPlans: () -> Unit,
+    onBackToEdit: () -> Unit
+) {
+    val scrollState = rememberScrollState()
     val isPublished = plan.status == PlanStatus.PUBLISHED
     val days = plan.days()
-    val chosenDay = selectedDay
-    val currentDay = if (chosenDay != null && chosenDay in days) chosenDay else days.firstOrNull()
+    val currentDay = uiState.currentDay
 
     RtlScreen {
         JathrScaffold(
-            title = if (isPublished) "الخطة المنشورة" else "معاينة قبل النشر",
+            title = stringResource(if (isPublished) R.string.plan_published_title else R.string.plan_preview_title),
             navController = navController,
             showBackButton = true,
             showBottomBar = false
@@ -96,25 +134,36 @@ fun PlanPreviewScreen(navController: NavController, clientId: Int) {
                         .padding(vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = if (isPublished) {
-                            "ℹ️  هذه الخطة منشورة ويراها ${plan.clientName} الآن"
-                        } else {
-                            "👁  هكذا ستظهر الخطة للعميل بعد النشر"
-                        },
-                        color = JathrPrimary,
-                        fontSize = 13.sp,
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 18.dp)
                             .background(JathrLavender, RoundedCornerShape(14.dp))
-                            .padding(14.dp)
-                    )
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (isPublished) Icons.Outlined.Info else Icons.Outlined.Visibility,
+                            contentDescription = stringResource(R.string.plan_info_icon_desc),
+                            tint = JathrPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isPublished) {
+                                stringResource(R.string.plan_published_banner, plan.clientName)
+                            } else {
+                                stringResource(R.string.plan_preview_banner)
+                            },
+                            color = JathrPrimary,
+                            fontSize = 13.sp
+                        )
+                    }
 
                     PlanDayTabs(
                         days = days,
                         selectedDay = currentDay,
-                        onDayClick = { day -> selectedDay = day }
+                        onDayClick = onDaySelected
                     )
 
                     if (currentDay != null) {
@@ -128,19 +177,19 @@ fun PlanPreviewScreen(navController: NavController, clientId: Int) {
 
                     if (isPublished) {
                         PlanSecondaryButton(
-                            text = "العودة إلى الخطط",
-                            onClick = { navController.navigateBackToPlans() },
+                            text = stringResource(R.string.plan_back_to_plans),
+                            onClick = onBackToPlans,
                             modifier = Modifier.padding(horizontal = 18.dp)
                         )
                     } else {
                         PlanPrimaryButton(
-                            text = "نشر الخطة للعميل",
-                            onClick = { showPublishDialog = true },
+                            text = stringResource(R.string.plan_publish_button),
+                            onClick = onPublishClick,
                             modifier = Modifier.padding(horizontal = 18.dp)
                         )
                         PlanSecondaryButton(
-                            text = "رجوع للتعديل",
-                            onClick = { navController.popBackStack() },
+                            text = stringResource(R.string.plan_back_to_edit),
+                            onClick = onBackToEdit,
                             modifier = Modifier.padding(horizontal = 18.dp)
                         )
                     }
@@ -155,33 +204,29 @@ fun PlanPreviewScreen(navController: NavController, clientId: Int) {
             }
         }
 
-        if (showPublishDialog) {
+        if (uiState.showPublishDialog) {
             PlanConfirmDialog(
-                title = "نشر الخطة للعميل؟",
-                message = "ستظهر النسخة المنشورة لـ${plan.clientName} فوراً ويصلها إشعار بذلك.",
-                confirmText = "نشر الآن",
-                dismissText = "رجوع للتعديل",
+                title = stringResource(R.string.plan_publish_dialog_title),
+                message = stringResource(R.string.plan_publish_dialog_message, plan.clientName),
+                confirmText = stringResource(R.string.plan_publish_now),
+                dismissText = stringResource(R.string.plan_back_to_edit),
                 confirmColor = JathrPrimary,
-                onConfirm = {
-                    PlanRepository.publishPlan(plan.id)
-                    showPublishDialog = false
-                    justPublished = true
-                },
-                onDismiss = { showPublishDialog = false }
+                onConfirm = onConfirmPublish,
+                onDismiss = onDismissPublishDialog
             )
         }
     }
 }
 
 @Composable
-fun PublishedSuccess(navController: NavController, plan: DietPlan) {
+fun PublishedSuccess(navController: NavController, plan: DietPlan, onBackToPlans: () -> Unit) {
     RtlScreen {
         JathrScaffold(
-            title = "تم النشر",
+            title = stringResource(R.string.plan_published_done_title),
             navController = navController,
             showBackButton = true,
             showBottomBar = false,
-            onBackClick = { navController.navigateBackToPlans() }
+            onBackClick = onBackToPlans
         ) { innerPadding ->
             Column(
                 modifier = Modifier
@@ -198,18 +243,23 @@ fun PublishedSuccess(navController: NavController, plan: DietPlan) {
                         .background(PlanLightGreen, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(text = "✓", color = PlanGreen, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+                    Icon(
+                        imageVector = Icons.Outlined.Check,
+                        contentDescription = stringResource(R.string.plan_published_success),
+                        tint = PlanGreen,
+                        modifier = Modifier.size(36.dp)
+                    )
                 }
 
                 Text(
-                    text = "تم نشر الخطة بنجاح",
+                    text = stringResource(R.string.plan_published_success),
                     color = JathrTextMain,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 16.dp)
                 )
                 Text(
-                    text = "أرسلنا إشعاراً إلى ${plan.clientName}، وأصبحت الخطة ظاهرة لها في صفحة خطتي.",
+                    text = stringResource(R.string.plan_published_success_message, plan.clientName),
                     color = JathrTextSecondary,
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center,
@@ -224,13 +274,16 @@ fun PublishedSuccess(navController: NavController, plan: DietPlan) {
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    SummaryRow(label = "العميل", value = plan.clientName)
-                    SummaryRow(label = "الخطة", value = "الأسبوع ${plan.week} · ${plan.averageCalories()} سعرة")
+                    SummaryRow(label = stringResource(R.string.plan_summary_client), value = plan.clientName)
+                    SummaryRow(
+                        label = stringResource(R.string.plan_summary_plan),
+                        value = stringResource(R.string.plan_row_details, plan.week, plan.averageCalories())
+                    )
                 }
 
                 PlanPrimaryButton(
-                    text = "العودة إلى الخطط",
-                    onClick = { navController.navigateBackToPlans() },
+                    text = stringResource(R.string.plan_back_to_plans),
+                    onClick = onBackToPlans,
                     modifier = Modifier.padding(top = 18.dp)
                 )
             }

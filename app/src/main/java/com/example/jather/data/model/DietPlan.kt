@@ -1,13 +1,21 @@
 package com.example.jather.data.model
 
-enum class WeekDay(val label: String) {
-    SUN("الأحد"), MON("الاثنين"), TUE("الثلاثاء"), WED("الأربعاء"),
-    THU("الخميس"), FRI("الجمعة"), SAT("السبت")
+import androidx.annotation.StringRes
+import com.example.jather.R
+
+enum class WeekDay(@StringRes val labelRes: Int) {
+    SUN(R.string.day_sun),
+    MON(R.string.day_mon),
+    TUE(R.string.day_tue),
+    WED(R.string.day_wed),
+    THU(R.string.day_thu),
+    FRI(R.string.day_fri),
+    SAT(R.string.day_sat)
 }
 
-enum class PlanStatus(val label: String) {
-    DRAFT("مسودة"),
-    PUBLISHED("منشورة")
+enum class PlanStatus(@StringRes val labelRes: Int) {
+    DRAFT(R.string.plan_status_draft),
+    PUBLISHED(R.string.plan_status_published)
 }
 
 data class Client(
@@ -51,5 +59,3 @@ data class DietPlan(
         return days.sumOf { caloriesFor(it) } / days.size
     }
 }
-
-val mealNames = listOf("الفطور", "وجبة خفيفة", "الغداء", "العشاء")
