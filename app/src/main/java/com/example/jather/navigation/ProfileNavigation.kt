@@ -12,6 +12,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.example.jather.data.DemoData
 import com.example.jather.data.PlanRepository
+import com.example.jather.data.UserRepository
 import com.example.jather.ui.screens.AppointmentItemData
 import com.example.jather.ui.screens.NextAppointmentData
 import com.example.jather.ui.screens.PendingFollowUpData
@@ -166,6 +167,9 @@ private fun AccountRoute(navController: NavController) {
                 navController.navigateToAvailability()
             },
             onLogoutClick = {
+                UserRepository.logout()
+                SessionRole.isSpecialist = false
+                SessionRole.hasDemoData = false
                 navController.navigate(Screen.Login.route) { popUpTo(0) }
             },
             modifier = Modifier.padding(padding)
