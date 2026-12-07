@@ -20,6 +20,24 @@ data class PlansListUiState(
     val clients: List<Client> = emptyList()
 )
 
+fun buildPlansListUiState(
+    allPlans: List<DietPlan>,
+    filter: PlanStatus?,
+    client: Client?,
+    clients: List<Client>
+): PlansListUiState {
+    val clientPlans = allPlans.filter { client == null || it.clientId == client.id }
+    return PlansListUiState(
+        plans = clientPlans
+            .filter { filter == null || it.status == filter }
+            .sortedBy { it.status },
+        draftsCount = clientPlans.count { it.status == PlanStatus.DRAFT },
+        filter = filter,
+        selectedClient = client,
+        clients = clients
+    )
+}
+
 class PlansListViewModel : ViewModel() {
 
     private val filter = MutableStateFlow<PlanStatus?>(null)
@@ -30,16 +48,7 @@ class PlansListViewModel : ViewModel() {
         filter,
         selectedClient
     ) { allPlans, currentFilter, client ->
-        val clientPlans = allPlans.filter { client == null || it.clientId == client.id }
-        PlansListUiState(
-            plans = clientPlans
-                .filter { currentFilter == null || it.status == currentFilter }
-                .sortedBy { it.status },
-            draftsCount = clientPlans.count { it.status == PlanStatus.DRAFT },
-            filter = currentFilter,
-            selectedClient = client,
-            clients = PlanRepository.clients
-        )
+        buildPlansListUiState(allPlans, currentFilter, client, PlanRepository.clients)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
