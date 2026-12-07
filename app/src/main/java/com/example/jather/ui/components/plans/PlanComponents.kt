@@ -62,6 +62,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.size
 import com.example.jather.R
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 
 val PlanBackground = Color(0xFFF7F4FB)
 val PlanGreen = Color(0xFF1E6B3E)
@@ -88,7 +90,7 @@ fun PlanChip(
             .clip(shape)
             .background(if (selected) JathrPrimary else Color.White)
             .border(1.dp, if (selected) JathrPrimary else JathrBorder, shape)
-            .clickable { onClick() }
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .padding(vertical = 9.dp, horizontal = 14.dp),
         contentAlignment = Alignment.Center
     ) {
