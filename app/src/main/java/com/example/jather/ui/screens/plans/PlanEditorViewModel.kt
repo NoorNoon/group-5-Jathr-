@@ -147,6 +147,12 @@ class PlanEditorViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
         updatePlan { it.copy(notes = notes) }
     }
 
+    fun onDiscardChanges() {
+        _uiState.update { state ->
+            state.copy(plan = state.savedPlan, editingMealId = null, selectedDay = null)
+        }
+    }
+
     fun onShowUnsavedDialog() {
         _uiState.update { it.copy(showUnsavedDialog = true) }
     }
