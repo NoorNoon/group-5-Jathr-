@@ -92,7 +92,7 @@ fun NutritionPlanScreen(
                         text = stringResource(R.string.jathr_brand),
                         color = JathrPrimary,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
+                        fontSize = 20.sp
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
