@@ -48,4 +48,27 @@ class PlanMappersTest {
         assertEquals(plan.notes, restored.notes)
         assertEquals(plan.status, restored.status)
     }
+
+    @Test
+    fun toMealEntities_startsPositionsAgainForEachDay() {
+        val twoDays = plan.copy(
+            meals = mapOf(
+                WeekDay.SUN to listOf(Meal(0, "الفطور", "8:00", 300, "شوفان", "")),
+                WeekDay.MON to listOf(
+                    Meal(0, "الفطور", "8:00", 300, "بيض", ""),
+                    Meal(0, "الغداء", "1:00", 500, "أرز", "")
+                )
+            )
+        )
+        val meals = twoDays.toMealEntities()
+        assertEquals(listOf("SUN", "MON", "MON"), meals.map { it.day })
+        assertEquals(listOf(0, 0, 1), meals.map { it.position })
+    }
+
+    @Test
+    fun roundTrip_keepsEmptyDays() {
+        val restored = PlanWithMeals(plan.toEntity(), plan.toMealEntities()).toDietPlan()
+        assertEquals(emptyList<Meal>(), restored.mealsFor(WeekDay.WED))
+        assertEquals(true, WeekDay.WED in restored.days())
+    }
 }
