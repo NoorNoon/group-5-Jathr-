@@ -159,6 +159,8 @@ fun NutritionPlanScreen(
 
                     Column(
                         modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .widthIn(max = 600.dp)
                             .fillMaxSize()
                             .verticalScroll(scrollState)
                             .padding(horizontal = 16.dp)
