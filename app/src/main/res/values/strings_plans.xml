@@ -66,6 +66,9 @@
     <string name="plan_items_required">اكتبي مكونات الوجبة قبل الحفظ</string>
     <string name="plan_done">تم</string>
     <string name="plan_delete_meal">حذف الوجبة</string>
+    <string name="plan_delete_meal_title">حذف %1$s</string>
+    <string name="plan_delete_meal_message">سيتم حذف هذه الوجبة من اليوم. هل تريدين المتابعة؟</string>
+    <string name="plan_delete">حذف</string>
 
     <string name="plan_not_found">لم يتم العثور على الخطة</string>
     <string name="plan_published_title">الخطة المنشورة</string>

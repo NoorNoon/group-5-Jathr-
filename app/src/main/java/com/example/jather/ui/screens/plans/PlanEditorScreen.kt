@@ -108,6 +108,8 @@ fun PlanEditorRoute(
         onMealChange = viewModel::onMealChange,
         onMealDone = viewModel::onMealDone,
         onDeleteMeal = viewModel::onDeleteMeal,
+        onConfirmDeleteMeal = viewModel::onConfirmDeleteMeal,
+        onDismissDeleteMeal = viewModel::onDismissDeleteMeal,
         onAddMeal = { viewModel.onAddMeal(mealNames, extraMealName) },
         onNotesChange = viewModel::onNotesChange,
         onPreview = { viewModel.saveDraft { navController.navigateToPlanPreview(clientId) } },
@@ -138,6 +140,8 @@ fun PlanEditorScreen(
     onMealChange: (Meal) -> Unit,
     onMealDone: () -> Unit,
     onDeleteMeal: (Meal) -> Unit,
+    onConfirmDeleteMeal: () -> Unit,
+    onDismissDeleteMeal: () -> Unit,
     onAddMeal: () -> Unit,
     onNotesChange: (String) -> Unit,
     onPreview: () -> Unit,
@@ -304,6 +308,18 @@ fun PlanEditorScreen(
                 dismissText = stringResource(R.string.plan_cancel),
                 onConfirm = onConfirmRemoveDay,
                 onDismiss = onDismissRemoveDay
+            )
+        }
+
+        val mealToDelete = uiState.mealToDelete
+        if (mealToDelete != null) {
+            PlanConfirmDialog(
+                title = stringResource(R.string.plan_delete_meal_title, mealToDelete.name),
+                message = stringResource(R.string.plan_delete_meal_message),
+                confirmText = stringResource(R.string.plan_delete),
+                dismissText = stringResource(R.string.plan_cancel),
+                onConfirm = onConfirmDeleteMeal,
+                onDismiss = onDismissDeleteMeal
             )
         }
 
