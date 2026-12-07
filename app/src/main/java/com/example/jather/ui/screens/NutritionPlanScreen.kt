@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.RestaurantMenu
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -114,7 +116,12 @@ fun NutritionPlanScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                if (plan == null) {
+                if (uiState.isLoading) {
+                    CircularProgressIndicator(
+                        color = JathrPrimary,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                } else if (plan == null) {
                     Column(
                         modifier = Modifier
                             .align(Alignment.Center)
@@ -122,6 +129,19 @@ fun NutritionPlanScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .size(72.dp)
+                                .background(CardBg, RoundedCornerShape(36.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.RestaurantMenu,
+                                contentDescription = stringResource(R.string.client_plan_empty_title),
+                                tint = JathrPrimary,
+                                modifier = Modifier.size(36.dp)
+                            )
+                        }
                         Text(
                             stringResource(R.string.client_plan_empty_title),
                             fontWeight = FontWeight.Bold,
