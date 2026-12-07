@@ -53,6 +53,10 @@ data class DietPlan(
         return mealsFor(day).sumOf { it.calories }
     }
 
+    fun weeklyCalories(): Int {
+        return days().sumOf { caloriesFor(it) }
+    }
+
     fun averageCalories(): Int {
         val days = days()
         if (days.isEmpty()) return 0
