@@ -44,6 +44,7 @@
     <string name="plan_preview_button">معاينة</string>
     <string name="plan_save_draft">حفظ مسودة</string>
     <string name="plan_draft_saved">تم حفظ المسودة</string>
+    <string name="plan_discard_changes">تراجع عن التعديلات</string>
     <string name="plan_remove_day_title">إزالة يوم %1$s</string>
     <string name="plan_remove_day_message">سيتم حذف وجبات يوم %1$s من الخطة. هل تريدين المتابعة؟</string>
     <string name="plan_remove">إزالة</string>

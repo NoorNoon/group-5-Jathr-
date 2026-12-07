@@ -113,6 +113,7 @@ fun PlanEditorRoute(
         onDismissDeleteMeal = viewModel::onDismissDeleteMeal,
         onAddMeal = { viewModel.onAddMeal(mealNames, extraMealName) },
         onNotesChange = viewModel::onNotesChange,
+        onDiscardChanges = viewModel::onDiscardChanges,
         onPreview = { viewModel.saveDraft { navController.navigateToPlanPreview(clientId) } },
         onSaveDraft = {
             viewModel.saveDraft {
@@ -145,6 +146,7 @@ fun PlanEditorScreen(
     onDismissDeleteMeal: () -> Unit,
     onAddMeal: () -> Unit,
     onNotesChange: (String) -> Unit,
+    onDiscardChanges: () -> Unit,
     onPreview: () -> Unit,
     onSaveDraft: () -> Unit,
     onConfirmRemoveDay: () -> Unit,
@@ -289,6 +291,18 @@ fun PlanEditorScreen(
                             onClick = onSaveDraft,
                             modifier = Modifier.weight(1f)
                         )
+                    }
+
+                    if (uiState.hasChanges) {
+                        TextButton(
+                            onClick = onDiscardChanges,
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.plan_discard_changes),
+                                color = JathrTextSecondary
+                            )
+                        }
                     }
                 }
 
