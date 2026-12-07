@@ -88,6 +88,7 @@
     <string name="plan_summary_plan">الخطة</string>
 
     <string name="plan_total_calories">إجمالي السعرات اليومية: %1$d</string>
+    <string name="plan_weekly_calories">إجمالي سعرات الأسبوع: %1$d</string>
     <string name="plan_calories_icon_desc">السعرات</string>
     <string name="plan_notes_with_text">ملاحظات الأخصائي: %1$s</string>
     <string name="plan_notes_empty">ملاحظات الأخصائي: لا توجد ملاحظات</string>

@@ -173,6 +173,13 @@ fun PlanPreviewScreen(
                         }
                     }
 
+                    Text(
+                        text = stringResource(R.string.plan_weekly_calories, plan.weeklyCalories()),
+                        color = JathrTextSecondary,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(horizontal = 18.dp)
+                    )
+
                     PlanNotesBox(notes = plan.notes)
 
                     if (isPublished) {
