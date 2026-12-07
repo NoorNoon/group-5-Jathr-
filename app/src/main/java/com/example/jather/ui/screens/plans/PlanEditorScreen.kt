@@ -417,6 +417,12 @@ fun MealEditCard(meal: Meal, onChange: (Meal) -> Unit, onDone: () -> Unit, onDel
             value = meal.items,
             onValueChange = { text -> onChange(meal.copy(items = text)) },
             label = { Text(stringResource(R.string.plan_items_label)) },
+            isError = meal.items.isBlank(),
+            supportingText = {
+                if (meal.items.isBlank()) {
+                    Text(stringResource(R.string.plan_items_required))
+                }
+            },
             shape = RoundedCornerShape(14.dp),
             colors = planFieldColors(),
             modifier = Modifier.fillMaxWidth()
@@ -434,6 +440,7 @@ fun MealEditCard(meal: Meal, onChange: (Meal) -> Unit, onDone: () -> Unit, onDel
         Row(verticalAlignment = Alignment.CenterVertically) {
             Button(
                 onClick = onDone,
+                enabled = meal.items.isNotBlank(),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = JathrPrimary)
             ) {
