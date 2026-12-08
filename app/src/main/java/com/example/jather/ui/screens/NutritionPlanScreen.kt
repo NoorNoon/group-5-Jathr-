@@ -6,11 +6,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.RestaurantMenu
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -29,12 +30,12 @@ import com.example.jather.ui.components.plans.PlanMealCard
 import com.example.jather.ui.components.plans.PlanNotesBox
 import com.example.jather.ui.components.plans.PlanTotalCalories
 import com.example.jather.ui.theme.JathrLavender
+import com.example.jather.ui.theme.JathrBorder
 import com.example.jather.ui.theme.JathrPrimary
+import com.example.jather.ui.theme.JathrSurface
+import com.example.jather.ui.theme.JathrTextMain
+import com.example.jather.ui.theme.JathrTextSecondary
 
-private val CardBg = Color(0xFFFAF8FD)
-private val CardBorder = Color(0xFFDCD2EA)
-private val MainText = Color(0xFF34263E)
-private val MutedText = Color(0xFF8A8095)
 
 @Composable
 fun NutritionPlanRoute(
@@ -97,13 +98,13 @@ fun NutritionPlanScreen(
                     Spacer(Modifier.height(12.dp))
                     Text(
                         text = stringResource(R.string.client_plan_title),
-                        color = MainText,
+                        color = JathrTextMain,
                         fontWeight = FontWeight.Bold,
                         fontSize = 22.sp
                     )
                     Text(
                         text = stringResource(R.string.client_plan_subtitle),
-                        color = MutedText,
+                        color = JathrTextSecondary,
                         fontSize = 12.sp
                     )
                 }
@@ -114,7 +115,12 @@ fun NutritionPlanScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                if (plan == null) {
+                if (uiState.isLoading) {
+                    CircularProgressIndicator(
+                        color = JathrPrimary,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                } else if (plan == null) {
                     Column(
                         modifier = Modifier
                             .align(Alignment.Center)
@@ -122,15 +128,28 @@ fun NutritionPlanScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .size(72.dp)
+                                .background(JathrSurface, RoundedCornerShape(36.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.RestaurantMenu,
+                                contentDescription = stringResource(R.string.client_plan_empty_title),
+                                tint = JathrPrimary,
+                                modifier = Modifier.size(36.dp)
+                            )
+                        }
                         Text(
                             stringResource(R.string.client_plan_empty_title),
                             fontWeight = FontWeight.Bold,
                             fontSize = 19.sp,
-                            color = MainText
+                            color = JathrTextMain
                         )
                         Text(
                             stringResource(R.string.client_plan_empty_message),
-                            color = MutedText,
+                            color = JathrTextSecondary,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -140,6 +159,8 @@ fun NutritionPlanScreen(
 
                     Column(
                         modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .widthIn(max = 600.dp)
                             .fillMaxSize()
                             .verticalScroll(scrollState)
                             .padding(horizontal = 16.dp)
@@ -152,7 +173,7 @@ fun NutritionPlanScreen(
                                 Text(
                                     stringResource(R.string.client_plan_daily_calories),
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MainText
+                                    color = JathrTextMain
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 PlanTotalCalories(
@@ -164,7 +185,7 @@ fun NutritionPlanScreen(
                         Text(
                             stringResource(R.string.client_plan_choose_day),
                             fontWeight = FontWeight.Bold,
-                            color = MainText,
+                            color = JathrTextMain,
                             fontSize = 16.sp
                         )
 
@@ -179,7 +200,7 @@ fun NutritionPlanScreen(
                         Text(
                             stringResource(R.string.client_plan_day_meals),
                             fontWeight = FontWeight.Bold,
-                            color = MainText,
+                            color = JathrTextMain,
                             fontSize = 16.sp
                         )
 
@@ -190,7 +211,7 @@ fun NutritionPlanScreen(
                                 JathrPlanCard {
                                     Text(
                                         stringResource(R.string.client_plan_no_meals),
-                                        color = MutedText
+                                        color = JathrTextSecondary
                                     )
                                 }
                             } else {
@@ -204,7 +225,7 @@ fun NutritionPlanScreen(
                             Text(
                                 stringResource(R.string.client_plan_notes_title),
                                 fontWeight = FontWeight.Bold,
-                                color = MainText
+                                color = JathrTextMain
                             )
                             Spacer(Modifier.height(8.dp))
                             PlanNotesBox(notes = plan.notes)
@@ -255,10 +276,10 @@ private fun JathrPlanCard(
         shape = RoundedCornerShape(16.dp),
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            CardBorder
+            JathrBorder
         ),
         colors = CardDefaults.cardColors(
-            containerColor = CardBg
+            containerColor = JathrSurface
         )
     ) {
         Column(

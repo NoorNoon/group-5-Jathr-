@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -108,8 +109,11 @@ fun PlanEditorRoute(
         onMealChange = viewModel::onMealChange,
         onMealDone = viewModel::onMealDone,
         onDeleteMeal = viewModel::onDeleteMeal,
+        onConfirmDeleteMeal = viewModel::onConfirmDeleteMeal,
+        onDismissDeleteMeal = viewModel::onDismissDeleteMeal,
         onAddMeal = { viewModel.onAddMeal(mealNames, extraMealName) },
         onNotesChange = viewModel::onNotesChange,
+        onDiscardChanges = viewModel::onDiscardChanges,
         onPreview = { viewModel.saveDraft { navController.navigateToPlanPreview(clientId) } },
         onSaveDraft = {
             viewModel.saveDraft {
@@ -138,8 +142,11 @@ fun PlanEditorScreen(
     onMealChange: (Meal) -> Unit,
     onMealDone: () -> Unit,
     onDeleteMeal: (Meal) -> Unit,
+    onConfirmDeleteMeal: () -> Unit,
+    onDismissDeleteMeal: () -> Unit,
     onAddMeal: () -> Unit,
     onNotesChange: (String) -> Unit,
+    onDiscardChanges: () -> Unit,
     onPreview: () -> Unit,
     onSaveDraft: () -> Unit,
     onConfirmRemoveDay: () -> Unit,
@@ -169,6 +176,8 @@ fun PlanEditorScreen(
             ) {
                 Column(
                     modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .widthIn(max = 600.dp)
                         .fillMaxSize()
                         .verticalScroll(scrollState)
                         .padding(vertical = 14.dp),
@@ -283,6 +292,18 @@ fun PlanEditorScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
+
+                    if (uiState.hasChanges) {
+                        TextButton(
+                            onClick = onDiscardChanges,
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.plan_discard_changes),
+                                color = JathrTextSecondary
+                            )
+                        }
+                    }
                 }
 
                 PlanScrollBar(
@@ -304,6 +325,18 @@ fun PlanEditorScreen(
                 dismissText = stringResource(R.string.plan_cancel),
                 onConfirm = onConfirmRemoveDay,
                 onDismiss = onDismissRemoveDay
+            )
+        }
+
+        val mealToDelete = uiState.mealToDelete
+        if (mealToDelete != null) {
+            PlanConfirmDialog(
+                title = stringResource(R.string.plan_delete_meal_title, mealToDelete.name),
+                message = stringResource(R.string.plan_delete_meal_message),
+                confirmText = stringResource(R.string.plan_delete),
+                dismissText = stringResource(R.string.plan_cancel),
+                onConfirm = onConfirmDeleteMeal,
+                onDismiss = onDismissDeleteMeal
             )
         }
 
@@ -417,6 +450,12 @@ fun MealEditCard(meal: Meal, onChange: (Meal) -> Unit, onDone: () -> Unit, onDel
             value = meal.items,
             onValueChange = { text -> onChange(meal.copy(items = text)) },
             label = { Text(stringResource(R.string.plan_items_label)) },
+            isError = meal.items.isBlank(),
+            supportingText = {
+                if (meal.items.isBlank()) {
+                    Text(stringResource(R.string.plan_items_required))
+                }
+            },
             shape = RoundedCornerShape(14.dp),
             colors = planFieldColors(),
             modifier = Modifier.fillMaxWidth()
@@ -434,6 +473,7 @@ fun MealEditCard(meal: Meal, onChange: (Meal) -> Unit, onDone: () -> Unit, onDel
         Row(verticalAlignment = Alignment.CenterVertically) {
             Button(
                 onClick = onDone,
+                enabled = meal.items.isNotBlank(),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = JathrPrimary)
             ) {

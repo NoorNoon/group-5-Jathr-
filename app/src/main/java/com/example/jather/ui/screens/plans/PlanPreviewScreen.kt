@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -129,6 +130,8 @@ fun PlanPreviewScreen(
             ) {
                 Column(
                     modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .widthIn(max = 600.dp)
                         .fillMaxSize()
                         .verticalScroll(scrollState)
                         .padding(vertical = 14.dp),
@@ -172,6 +175,13 @@ fun PlanPreviewScreen(
                             PlanMealCard(meal = meal)
                         }
                     }
+
+                    Text(
+                        text = stringResource(R.string.plan_weekly_calories, plan.weeklyCalories()),
+                        color = JathrTextSecondary,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(horizontal = 18.dp)
+                    )
 
                     PlanNotesBox(notes = plan.notes)
 

@@ -21,6 +21,7 @@ data class PlanEditorUiState(
     val selectedDay: WeekDay? = null,
     val editingMealId: Int? = null,
     val dayToRemove: WeekDay? = null,
+    val mealToDelete: Meal? = null,
     val showUnsavedDialog: Boolean = false
 ) {
     val days: List<WeekDay>
@@ -111,7 +112,26 @@ class PlanEditorViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
     }
 
     fun onDeleteMeal(meal: Meal) {
-        updateCurrentDayMeals(_uiState.value.dayMeals - meal)
+        if (meal.items.isBlank()) {
+            removeMeal(meal)
+        } else {
+            _uiState.update { it.copy(mealToDelete = meal) }
+        }
+    }
+
+    fun onConfirmDeleteMeal() {
+        val meal = _uiState.value.mealToDelete ?: return
+        removeMeal(meal)
+        _uiState.update { it.copy(mealToDelete = null) }
+    }
+
+    fun onDismissDeleteMeal() {
+        _uiState.update { it.copy(mealToDelete = null) }
+    }
+
+    private fun removeMeal(meal: Meal) {
+        val dayMeals = _uiState.value.dayMeals.filter { it.id != meal.id }
+        updateCurrentDayMeals(dayMeals)
         _uiState.update { it.copy(editingMealId = null) }
     }
 
@@ -125,6 +145,12 @@ class PlanEditorViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
 
     fun onNotesChange(notes: String) {
         updatePlan { it.copy(notes = notes) }
+    }
+
+    fun onDiscardChanges() {
+        _uiState.update { state ->
+            state.copy(plan = state.savedPlan, editingMealId = null, selectedDay = null)
+        }
     }
 
     fun onShowUnsavedDialog() {

@@ -44,6 +44,7 @@
     <string name="plan_preview_button">معاينة</string>
     <string name="plan_save_draft">حفظ مسودة</string>
     <string name="plan_draft_saved">تم حفظ المسودة</string>
+    <string name="plan_discard_changes">تراجع عن التعديلات</string>
     <string name="plan_remove_day_title">إزالة يوم %1$s</string>
     <string name="plan_remove_day_message">سيتم حذف وجبات يوم %1$s من الخطة. هل تريدين المتابعة؟</string>
     <string name="plan_remove">إزالة</string>
@@ -63,8 +64,12 @@
     <string name="plan_calories_label">السعرات</string>
     <string name="plan_items_label">مكونات الوجبة</string>
     <string name="plan_alternatives_label">البدائل</string>
+    <string name="plan_items_required">اكتبي مكونات الوجبة قبل الحفظ</string>
     <string name="plan_done">تم</string>
     <string name="plan_delete_meal">حذف الوجبة</string>
+    <string name="plan_delete_meal_title">حذف %1$s</string>
+    <string name="plan_delete_meal_message">سيتم حذف هذه الوجبة من اليوم. هل تريدين المتابعة؟</string>
+    <string name="plan_delete">حذف</string>
 
     <string name="plan_not_found">لم يتم العثور على الخطة</string>
     <string name="plan_published_title">الخطة المنشورة</string>
@@ -84,6 +89,7 @@
     <string name="plan_summary_plan">الخطة</string>
 
     <string name="plan_total_calories">إجمالي السعرات اليومية: %1$d</string>
+    <string name="plan_weekly_calories">إجمالي سعرات الأسبوع: %1$d</string>
     <string name="plan_calories_icon_desc">السعرات</string>
     <string name="plan_notes_with_text">ملاحظات الأخصائي: %1$s</string>
     <string name="plan_notes_empty">ملاحظات الأخصائي: لا توجد ملاحظات</string>

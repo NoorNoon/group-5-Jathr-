@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
 data class NutritionPlanUiState(
+    val isLoading: Boolean = true,
     val plan: DietPlan? = null,
     val selectedDay: WeekDay? = null
 ) {
@@ -28,9 +29,11 @@ class NutritionPlanViewModel : ViewModel() {
 
     val uiState: StateFlow<NutritionPlanUiState> = combine(
         PlanRepository.plans,
+        PlanRepository.isLoaded,
         selectedDay
-    ) { allPlans, day ->
+    ) { allPlans, loaded, day ->
         NutritionPlanUiState(
+            isLoading = !loaded,
             plan = PlanRepository.latestPublishedPlanFor(PlanRepository.CURRENT_CLIENT_ID, allPlans),
             selectedDay = day
         )

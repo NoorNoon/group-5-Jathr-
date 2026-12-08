@@ -39,6 +39,11 @@ class DietPlanTest {
     }
 
     @Test
+    fun weeklyCalories_sumsAllDays() {
+        assertEquals(1200, plan.weeklyCalories())
+    }
+
+    @Test
     fun averageCalories_dividesTotalByDays() {
         assertEquals(600, plan.averageCalories())
     }

@@ -80,8 +80,10 @@ object PlanRepository {
             clientName = getClient(clientId)?.name ?: "",
             week = (latest?.week ?: 0) + 1,
             status = PlanStatus.DRAFT,
-            meals = emptyMap(),
-            notes = ""
+            meals = latest?.meals.orEmpty().mapValues { entry ->
+                entry.value.map { meal -> meal.copy(id = newMealId()) }
+            },
+            notes = latest?.notes.orEmpty()
         )
     }
 

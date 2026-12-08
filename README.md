@@ -35,4 +35,5 @@ The specialist builds a weekly nutrition plan for each client and publishes it. 
 | My Nutrition Plan | Client | Shows the published plan by day with daily calories and specialist notes |
 
 Plans are saved in a Room database, so they stay after the app is closed. Sample plans are added on first launch.
+A new week starts as a copy of the previous week, and the preview shows the weekly calories total.
 Details: `docs/database/Nutrition_Plan_Room_Tables.md` and `docs/screens/Nutrition_Plans.md`.
