@@ -99,4 +99,12 @@
     <string name="spec_medical_files">الملفات الطبية</string>
     <string name="spec_nutrition_assessment">التقييم الغذائي</string>
     <string name="spec_analysis_review">مراجعة التحليل الطبي</string>
+    <string name="availability_error_missing_time">حددي وقت البداية والنهاية لكل يوم مفعّل</string>
+    <string name="availability_error_end_before_start">وقت النهاية لازم يكون بعد وقت البداية</string>
+    <string name="profile_error_name_required">الاسم مطلوب</string>
+    <string name="profile_error_phone_invalid">رقم الجوال لازم يكون من 9 إلى 10 أرقام</string>
+    <string name="profile_error_email_invalid">البريد الإلكتروني غير صحيح</string>
+    <string name="profile_error_height_invalid">الطول لازم يكون بين 50 و250 سم</string>
+    <string name="profile_error_weight_invalid">الوزن لازم يكون بين 20 و300 كجم</string>
+    <string name="profile_saved">تم حفظ التغييرات</string>
 </resources>
