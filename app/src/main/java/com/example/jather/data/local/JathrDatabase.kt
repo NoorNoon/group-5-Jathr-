@@ -8,14 +8,22 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [NutritionPlanEntity::class, MealEntity::class, UserProfileEntity::class],
-    version = 3,
+    entities = [
+        NutritionPlanEntity::class,
+        MealEntity::class,
+        UserProfileEntity::class,
+        AvailabilityEntity::class,
+        UserDetailsEntity::class
+    ],
+    version = 5,
     exportSchema = false
 )
 abstract class JathrDatabase : RoomDatabase() {
 
     abstract fun planDao(): PlanDao
     abstract fun userDao(): UserDao
+    abstract fun availabilityDao(): AvailabilityDao
+    abstract fun userDetailsDao(): UserDetailsDao
 
     companion object {
         @Volatile
@@ -67,13 +75,56 @@ abstract class JathrDatabase : RoomDatabase() {
             }
         }
 
+        // Adds the specialist weekly availability table. Existing tables and rows are untouched.
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `availability` (
+                        `id` TEXT NOT NULL,
+                        `specialistId` TEXT NOT NULL,
+                        `dayOfWeek` INTEGER NOT NULL,
+                        `startTime` TEXT NOT NULL,
+                        `endTime` TEXT NOT NULL,
+                        `isEnabled` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                """)
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_availability_specialistId_dayOfWeek` ON `availability` (`specialistId`, `dayOfWeek`)")
+            }
+        }
+
+        // Adds the extra profile data table (phone, health data, professional data). Nothing else changes.
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `user_details` (
+                        `uid` TEXT NOT NULL,
+                        `phone` TEXT NOT NULL,
+                        `gender` TEXT NOT NULL,
+                        `birthDate` TEXT NOT NULL,
+                        `heightCm` TEXT NOT NULL,
+                        `weightKg` TEXT NOT NULL,
+                        `goal` TEXT NOT NULL,
+                        `chronicConditions` TEXT NOT NULL,
+                        `allergies` TEXT NOT NULL,
+                        `specialization` TEXT NOT NULL,
+                        `qualification` TEXT NOT NULL,
+                        `certificates` TEXT NOT NULL,
+                        `yearsOfExperience` TEXT NOT NULL,
+                        `workplace` TEXT NOT NULL,
+                        PRIMARY KEY(`uid`)
+                    )
+                """)
+            }
+        }
+
         fun getInstance(context: Context): JathrDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     JathrDatabase::class.java,
                     "jathr.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_1_3)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_1_3, MIGRATION_3_4, MIGRATION_4_5)
                  .build().also { instance = it }
             }
         }
