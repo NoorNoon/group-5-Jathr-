@@ -1,7 +1,19 @@
 package com.example.jather.navigation
 
 import androidx.compose.foundation.layout.padding
+import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.jather.ui.screens.AccountMessage
+import com.example.jather.ui.screens.HomeViewModel
+import com.example.jather.ui.screens.AccountViewModel
+import com.example.jather.ui.screens.AvailabilityError
+import com.example.jather.ui.screens.EditProfileError
+import com.example.jather.ui.screens.EditProfileViewModel
+import com.example.jather.ui.screens.AvailabilityViewModel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,70 +59,13 @@ fun NavController.navigateToBookAppointment() = navigate(Screen.BookAppointment.
 
 
 
-private fun currentClientName(): String = DemoData.currentClientName
-
-private fun demoHomeState(isSpecialist: Boolean): SharedHomeUiState {
-    if (isSpecialist) {
-        return SharedHomeUiState(
-            isSpecialist = true,
-            todayAppointmentsCount = 3,
-            activeClientsCount = DemoData.clients.size,
-            newFollowUpsCount = 2,
-            todayAppointmentsList = listOf(
-                AppointmentItemData("1", DemoData.clientName(4), "متابعة · زيادة الوزن", "٤:٠٠ م", "مؤكد"),
-                AppointmentItemData("2", DemoData.clientName(3), "مراجعة الخطة", "٥:١٥ م", "مؤكد"),
-                AppointmentItemData("3", DemoData.clientName(6), "استشارة أولى", "٧:٠٠ م", "بانتظار الدفع")
-            ),
-            pendingFollowUpsList = listOf(
-                PendingFollowUpData("1", DemoData.clientName(5), "الوزن ٦٤٫٥ كجم · الالتزام ٧٠٪"),
-                PendingFollowUpData("2", DemoData.clientName(2), "الوزن ٧٠٫٢ كجم · الالتزام ٩٠٪")
-            )
-        )
-    }
-    val planNotes = PlanRepository.latestPublishedPlanFor(DemoData.CURRENT_CLIENT_ID)?.notes.orEmpty()
-    return SharedHomeUiState(
-        isSpecialist = false,
-        nextAppointment = NextAppointmentData(
-            id = "2041",
-            specialistName = DemoData.SPECIALIST_NAME,
-            specialistRole = "أخصائية تغذية علاجية",
-            dateText = "الأحد، ٢٢ نوفمبر",
-            timeText = "٤:٠٠ م",
-            statusText = "مؤكد"
-        ),
-        weightProgress = WeightProgressData(
-            currentWeight = "٧٠٫٢ كجم",
-            adherenceText = "الالتزام ٩٠٪ هذا الأسبوع",
-            progressPercentText = "٤٨٪ من الطريق",
-            progressFraction = 0.48f,
-            startWeightText = "البداية ٧٤ كجم",
-            lostWeightText = "خسرتِ ٣٫٨ من ٨ كجم",
-            goalWeightText = "الهدف ٦٦ كجم"
-        ),
-        latestNote = SpecialistNoteData(
-            specialistName = DemoData.SPECIALIST_NAME,
-            timeText = "أمس، ٥:١٠ م",
-            noteText = planNotes.ifEmpty { "أحسنتِ هذا الأسبوع، استمري على الخطة." }
-        ),
-        progressOverview = ProgressOverviewData(
-            weeklyChange = "-٠٫٧",
-            weeksCount = "٢",
-            adherencePercent = "٩٠٪"
-        )
-    )
-}
-
 @Composable
-private fun SharedHomeRoute(navController: NavController) {
-    // TODO: logic - I will write it (replace with ViewModel and real role from Firestore)
-    val clientFirstName = currentClientName().substringBefore(" ")
-    val uiState = if (SessionRole.hasDemoData) {
-        demoHomeState(SessionRole.isSpecialist).copy(
-            userName = if (SessionRole.isSpecialist) DemoData.SPECIALIST_NAME.removePrefix("أ. ").substringBefore(" ") else clientFirstName
-        )
-    } else {
-        SharedHomeUiState(isSpecialist = SessionRole.isSpecialist) // after Sign Up: empty
-    }
+private fun SharedHomeRoute(
+    navController: NavController,
+    viewModel: HomeViewModel = viewModel()
+) {
+    // The appointments, follow-ups and notes come from other features through HomeDataSource.
+    val uiState by viewModel.uiState.collectAsState()
 
     JathrScaffold(title = "", navController = navController, showTopBar = false) { padding ->
         SharedHomeScreen(
@@ -132,21 +87,34 @@ private fun SharedHomeRoute(navController: NavController) {
 }
 
 @Composable
-private fun AccountRoute(navController: NavController) {
-    // TODO: logic - I will write it (replace with ViewModel and real user data from Firestore)
-    var uiState by remember(SessionRole.isSpecialist, SessionRole.hasDemoData) {
-        mutableStateOf(
-            if (SessionRole.hasDemoData) demoAccountState(SessionRole.isSpecialist)
-            else AccountUiState()
-        )
+private fun AccountRoute(
+    navController: NavController,
+    viewModel: AccountViewModel = viewModel()
+) {
+    val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+    val nameRequiredText = stringResource(R.string.profile_error_name_required)
+    val phoneInvalidText = stringResource(R.string.profile_error_phone_invalid)
+    val savedText = stringResource(R.string.profile_saved)
+
+    // One-time message from the ViewModel: show it once, then clear it.
+    LaunchedEffect(state.message) {
+        val message = state.message ?: return@LaunchedEffect
+        val text = when (message) {
+            AccountMessage.NAME_REQUIRED -> nameRequiredText
+            AccountMessage.PHONE_INVALID -> phoneInvalidText
+            AccountMessage.SAVED -> savedText
+        }
+        Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+        viewModel.onMessageShown()
     }
 
     JathrScaffold(title = "", navController = navController, showTopBar = false) { padding ->
         AccountScreen(
-            uiState = uiState.copy(isSpecialist = SessionRole.isSpecialist),
-            onFullNameChange = { uiState = uiState.copy(fullName = it) },
-            onPhoneChange = { uiState = uiState.copy(phone = it) },
-            onSaveClick = {}, // TODO: logic - I will write it
+            uiState = state.account,
+            onFullNameChange = viewModel::onFullNameChange,
+            onPhoneChange = viewModel::onPhoneChange,
+            onSaveClick = viewModel::onSaveClick,
             onEditHealthClick = { navController.navigateToEditProfile() },
             onEditProfessionalClick = { navController.navigateToEditProfile() },
             onMedicalFilesClick = { navController.navigateToMedicalFiles() },
@@ -176,14 +144,35 @@ private fun AccountRoute(navController: NavController) {
         )
     }
 }
+
 @Composable
-private fun EditProfileRoute(navController: NavController) {
-    // TODO: logic - I will write it (replace with ViewModel, validation and saving to Firestore)
-    var uiState by remember(SessionRole.isSpecialist, SessionRole.hasDemoData) {
-        mutableStateOf(
-            if (SessionRole.hasDemoData) demoEditProfileState(SessionRole.isSpecialist)
-            else EditProfileUiState(isSpecialist = SessionRole.isSpecialist)
-        )
+private fun EditProfileRoute(
+    navController: NavController,
+    viewModel: EditProfileViewModel = viewModel()
+) {
+    val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+    val nameRequiredText = stringResource(R.string.profile_error_name_required)
+    val phoneInvalidText = stringResource(R.string.profile_error_phone_invalid)
+    val emailInvalidText = stringResource(R.string.profile_error_email_invalid)
+    val heightInvalidText = stringResource(R.string.profile_error_height_invalid)
+    val weightInvalidText = stringResource(R.string.profile_error_weight_invalid)
+
+    // One-time events from the ViewModel: show the error once, leave the screen after saving.
+    LaunchedEffect(state.error) {
+        val error = state.error ?: return@LaunchedEffect
+        val text = when (error) {
+            EditProfileError.NAME_REQUIRED -> nameRequiredText
+            EditProfileError.PHONE_INVALID -> phoneInvalidText
+            EditProfileError.EMAIL_INVALID -> emailInvalidText
+            EditProfileError.HEIGHT_INVALID -> heightInvalidText
+            EditProfileError.WEIGHT_INVALID -> weightInvalidText
+        }
+        Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+        viewModel.onErrorShown()
+    }
+    LaunchedEffect(state.saved) {
+        if (state.saved) navController.popBackStack()
     }
 
     JathrScaffold(
@@ -191,31 +180,36 @@ private fun EditProfileRoute(navController: NavController) {
         showTopBar = false, showBottomBar = false
     ) { padding ->
         EditProfileScreen(
-            uiState = uiState,
-            onFullNameChange = { uiState = uiState.copy(fullName = it) },
-            onPhoneChange = { uiState = uiState.copy(phone = it) },
-            onEmailChange = { uiState = uiState.copy(email = it) },
-            onGenderSelected = { uiState = uiState.copy(gender = it) },
-            onBirthDateChange = { uiState = uiState.copy(birthDate = it) },
-            onHeightChange = { uiState = uiState.copy(heightCm = it) },
-            onSpecializationChange = { uiState = uiState.copy(specialization = it) },
-            onQualificationChange = { uiState = uiState.copy(qualification = it) },
-            onCertificatesChange = { uiState = uiState.copy(certificates = it) },
-            onYearsChange = { uiState = uiState.copy(yearsOfExperience = it) },
-            onWorkplaceChange = { uiState = uiState.copy(workplace = it) },
-            onWeightChange = { uiState = uiState.copy(weightKg = it) },
-            onGoalChange = { uiState = uiState.copy(goal = it) },
-            onChronicConditionsChange = { uiState = uiState.copy(chronicConditions = it) },
-            onAllergiesChange = { uiState = uiState.copy(allergies = it) },
-            onSave = { navController.popBackStack() }, // TODO: logic - I will write it (save first)
+            uiState = state.form,
+            onFullNameChange = viewModel::onFullNameChange,
+            onPhoneChange = viewModel::onPhoneChange,
+            onEmailChange = viewModel::onEmailChange,
+            onGenderSelected = viewModel::onGenderSelected,
+            onBirthDateChange = viewModel::onBirthDateChange,
+            onHeightChange = viewModel::onHeightChange,
+            onSpecializationChange = viewModel::onSpecializationChange,
+            onQualificationChange = viewModel::onQualificationChange,
+            onCertificatesChange = viewModel::onCertificatesChange,
+            onYearsChange = viewModel::onYearsChange,
+            onWorkplaceChange = viewModel::onWorkplaceChange,
+            onWeightChange = viewModel::onWeightChange,
+            onGoalChange = viewModel::onGoalChange,
+            onChronicConditionsChange = viewModel::onChronicConditionsChange,
+            onAllergiesChange = viewModel::onAllergiesChange,
+            onSave = viewModel::onSave,
             onBackClick = { navController.popBackStack() },
             modifier = Modifier.padding(padding)
         )
     }
 }
+
 @Composable
-private fun AvailabilityRoute(navController: NavController) {
-    // TODO: logic - I will write it (replace with ViewModel, real data from Firestore and saving)
+private fun AvailabilityRoute(
+    navController: NavController,
+    viewModel: AvailabilityViewModel = viewModel()
+) {
+    val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
     val dayLabels = listOf(
         stringResource(R.string.day_sunday),
         stringResource(R.string.day_monday),
@@ -225,23 +219,26 @@ private fun AvailabilityRoute(navController: NavController) {
         stringResource(R.string.day_friday),
         stringResource(R.string.day_saturday)
     )
-    var uiState by remember(SessionRole.hasDemoData) {
-        mutableStateOf(
-            AvailabilityUiState(
-                days = dayLabels.mapIndexed { index, label ->
-                    // Demo (after Login): Sunday to Thursday, 09:00 - 17:00. After Sign Up: empty.
-                    val workDay = SessionRole.hasDemoData && index in 0..4
-                    DayAvailabilityUi(
-                        id = index.toString(),
-                        dayLabel = label,
-                        isAvailable = workDay,
-                        startTime = if (workDay) "09:00" else "",
-                        endTime = if (workDay) "17:00" else ""
-                    )
-                }
-            )
-        )
+    val missingTimeText = stringResource(R.string.availability_error_missing_time)
+    val endBeforeStartText = stringResource(R.string.availability_error_end_before_start)
+
+    // One-time events from the ViewModel: show the error once, leave the screen after saving.
+    LaunchedEffect(state.error) {
+        val error = state.error ?: return@LaunchedEffect
+        val text = when (error) {
+            AvailabilityError.MISSING_TIME -> missingTimeText
+            AvailabilityError.END_BEFORE_START -> endBeforeStartText
+        }
+        Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+        viewModel.onErrorShown()
     }
+    LaunchedEffect(state.saved) {
+        if (state.saved) navController.popBackStack()
+    }
+
+    val uiState = AvailabilityUiState(
+        days = state.days.mapIndexed { index, day -> day.copy(dayLabel = dayLabels[index]) }
+    )
 
     JathrScaffold(
         title = "", navController = navController,
@@ -250,24 +247,10 @@ private fun AvailabilityRoute(navController: NavController) {
         AvailabilityScreen(
             uiState = uiState,
             onBackClick = { navController.popBackStack() },
-            onDayToggle = { id ->
-                uiState = uiState.copy(
-                    days = uiState.days.map {
-                        if (it.id == id) it.copy(isAvailable = !it.isAvailable) else it
-                    }
-                )
-            },
-            onStartTimeSelected = { id, time ->
-                uiState = uiState.copy(
-                    days = uiState.days.map { if (it.id == id) it.copy(startTime = time) else it }
-                )
-            },
-            onEndTimeSelected = { id, time ->
-                uiState = uiState.copy(
-                    days = uiState.days.map { if (it.id == id) it.copy(endTime = time) else it }
-                )
-            },
-            onSaveClick = { navController.popBackStack() }, // TODO: logic - I will write it (save first)
+            onDayToggle = viewModel::onDayToggle,
+            onStartTimeSelected = viewModel::onStartTimeSelected,
+            onEndTimeSelected = viewModel::onEndTimeSelected,
+            onSaveClick = viewModel::onSaveClick,
             modifier = Modifier.padding(padding)
         )
     }
