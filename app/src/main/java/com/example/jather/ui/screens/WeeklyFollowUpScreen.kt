@@ -25,6 +25,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.draw.clip
 import com.example.jather.ui.theme.*
 import com.example.jather.navigation.Screen
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 
 // 1. Screen Colors
@@ -40,32 +41,42 @@ private val Secondary = Color(0xFF7A7085)
 
 @Composable
 fun WeeklyFollowUpScreen(navController: NavController) {
+
+    val followUpViewModel: FollowUpViewModel = viewModel()
+
     ClientFollowUpScreen(
+        followUpViewModel = followUpViewModel,
         onBack = { navController.popBackStack() },
         onSubmitFollowUp = { navController.popBackStack() }
     )
 }
-
 
 // 3. Main Screen and State Management
 
 @Composable
 fun ClientFollowUpScreen(
     modifier: Modifier = Modifier,
+    followUpViewModel: FollowUpViewModel,
     onBack: () -> Unit = {},
     onSubmitFollowUp: () -> Unit = {}
 ) {
-    var step by remember { mutableIntStateOf(0) }
-    var weight by remember { mutableStateOf("") }
-    var adherence by remember { mutableStateOf("جيد") }
-    var water by remember { mutableStateOf("٤–٦") }
-    var energy by remember { mutableStateOf("طبيعية") }
-    var difficulty by remember { mutableStateOf("") }
-    var notes by remember { mutableStateOf("") }
-    var requestPlanChange by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var showReview by remember { mutableStateOf(false) }
-
+    val state by followUpViewModel.uiState.collectAsState()
+    val step = state.step
+    val weight = state.weight
+    val adherence = state.adherence
+    val water = state.water
+    val energy = state.energy
+    val difficulty = state.difficulty
+    val notes = state.notes
+    val requestPlanChange = state.requestPlanChange
+    val error = state.error
+    val showReview = state.showReview
+    LaunchedEffect(state.isSuccess) {
+        if (state.isSuccess) {
+            followUpViewModel.clearSuccess()
+            onSubmitFollowUp()
+        }
+    }
 
     // 4. Screen Header
 
@@ -110,10 +121,35 @@ fun ClientFollowUpScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    "الأسبوع الثاني · ٥–١١ أكتوبر",
+                    text = state.weekLabel.ifBlank { "جاري تحميل تاريخ الأسبوع..." },
                     color = Secondary,
                     fontSize = 13.sp
                 )
+
+                if (state.isLoading) {
+                    CircularProgressIndicator(
+                        color = Purple,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+
+                if (state.isAlreadySubmitted) {
+                    SectionCard("متابعة هذا الأسبوع") {
+                        Text(
+                            text = "تم تسجيل متابعة هذا الأسبوع مسبقًا.",
+                            color = Purple,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                state.submissionError?.let { message ->
+                    Text(
+                        text = message,
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 12.sp
+                    )
+                }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("القياسات", "الالتزام", "الملاحظات")
@@ -145,11 +181,20 @@ fun ClientFollowUpScreen(
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                MetricCard("الوزن السابق", "70.8 كجم", Modifier.weight(1f))
-                                MetricCard("الوزن الحالي", "70.2 كجم", Modifier.weight(1f))
+                                MetricCard(
+                                    "الوزن السابق",
+                                    state.previousWeight?.let { "$it كجم" } ?: "—",
+                                    Modifier.weight(1f)
+                                )
+
+                                MetricCard(
+                                    "الوزن الحالي",
+                                    state.currentWeight?.let { "$it كجم" } ?: "—",
+                                    Modifier.weight(1f)
+                                )
                             }
                             Text(
-                                "القيم المعروضة مثال تجريبي إلى حين ربط بيانات العميل.",
+                                "تعرض هذه البطاقة آخر القياسات المسجلة.",
                                 color = Secondary,
                                 fontSize = 11.sp
                             )
@@ -158,10 +203,7 @@ fun ClientFollowUpScreen(
                         SectionCard("تحديث القياسات") {
                             OutlinedTextField(
                                 value = weight,
-                                onValueChange = {
-                                    weight = it
-                                    error = null
-                                },
+                                onValueChange = followUpViewModel::onWeightChange,
                                 label = { Text("وزنك الحالي (كجم)") },
                                 placeholder = { Text("مثال: 70.2") },
                                 singleLine = true,
@@ -185,24 +227,29 @@ fun ClientFollowUpScreen(
                         SectionCard("مدى الالتزام بالخطة") {
                             ChoiceGroup(
                                 listOf("ممتاز", "جيد", "متوسط", "ضعيف"),
-                                adherence
-                            ) { adherence = it }
+                                adherence,
+                                followUpViewModel::onAdherenceChange
+                            )
                         }
 
                         SectionCard("شرب الماء يوميًا") {
                             ChoiceGroup(
                                 listOf("أقل من ٤", "٤–٦", "٧–٩", "أكثر من ٩"),
-                                water
-                            ) { water = it }
+                                water,
+                                followUpViewModel::onWaterChange
+                            )
                         }
 
                         SectionCard("كيف كان مستوى طاقتك؟") {
                             ChoiceGroup(
                                 listOf("مرتفعة", "طبيعية", "منخفضة"),
-                                energy
-                            ) { energy = it }
+                                energy,
+                                followUpViewModel::onEnergyChange
+                            )
                         }
                     }
+
+
 
 
                     // 8. Step 2 - Notes
@@ -211,7 +258,7 @@ fun ClientFollowUpScreen(
                         SectionCard("الصعوبات التي واجهتك") {
                             OutlinedTextField(
                                 value = difficulty,
-                                onValueChange = { difficulty = it },
+                                onValueChange = followUpViewModel::onDifficultyChange,
                                 placeholder = {
                                     Text("مثل ضيق الوقت أو صعوبة تحضير الوجبات")
                                 },
@@ -223,7 +270,7 @@ fun ClientFollowUpScreen(
                         SectionCard("رسالة إلى الأخصائي") {
                             OutlinedTextField(
                                 value = notes,
-                                onValueChange = { notes = it },
+                                onValueChange = followUpViewModel::onNotesChange,
                                 placeholder = {
                                     Text("اكتب أسئلتك أو ملاحظاتك...")
                                 },
@@ -234,9 +281,7 @@ fun ClientFollowUpScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(
                                     checked = requestPlanChange,
-                                    onCheckedChange = {
-                                        requestPlanChange = it
-                                    }
+                                    onCheckedChange = followUpViewModel::onRequestPlanChange
                                 )
                                 Text("أحتاج مراجعة أو تعديل خطتي الغذائية")
                             }
@@ -244,12 +289,27 @@ fun ClientFollowUpScreen(
 
                         SectionCard("حالة المتابعة") {
                             Text(
-                                "جاهزة للمراجعة",
+                                text = when {
+                                    state.isSubmitting -> "جاري الحفظ..."
+                                    state.reviewStatus == "REPLIED" -> "تمت مراجعة الأخصائي"
+                                    state.isAlreadySubmitted -> "تم حفظ المتابعة"
+                                    else -> "جاهزة للمراجعة"
+                                },
                                 color = Purple,
                                 fontWeight = FontWeight.Bold
                             )
+
                             Text(
-                                "بعد ربط قاعدة البيانات ستظهر حالة الإرسال ومراجعة الأخصائي.",
+                                text = when {
+                                    state.reviewStatus == "REPLIED" ->
+                                        "تمت مراجعة بيانات المتابعة."
+
+                                    state.isAlreadySubmitted ->
+                                        "تم تسجيل متابعة هذا الأسبوع مسبقًا."
+
+                                    else ->
+                                        "راجعي بياناتك قبل تأكيد المتابعة."
+                                },
                                 color = Secondary,
                                 fontSize = 12.sp
                             )
@@ -272,8 +332,13 @@ fun ClientFollowUpScreen(
             ) {
                 OutlinedButton(
                     onClick = {
-                        if (step > 0) step-- else onBack()
+                        if (step > 0) {
+                            followUpViewModel.previousStep()
+                        } else {
+                            onBack()
+                        }
                     },
+                    enabled = !state.isSubmitting,
                     modifier = Modifier.weight(1f)
                 ) {
                     Text("السابق")
@@ -281,57 +346,90 @@ fun ClientFollowUpScreen(
 
                 Button(
                     onClick = {
-                        if (step == 0) {
-                            val value = weight.toDoubleOrNull()
-                            if (value == null || value <= 0.0 || value > 500.0) {
-                                error = "أدخل وزنًا صحيحًا بالكيلوجرام"
-                                return@Button
-                            }
-                        }
-
-                        if (step < 2) {
-                            step++
-                        } else {
-                            showReview = true
-                        }
+                        followUpViewModel.nextStep()
                     },
+                    enabled = !state.isLoading &&
+                            !state.isSubmitting &&
+                            !state.isAlreadySubmitted &&
+                            state.submissionError == null,
                     modifier = Modifier.weight(2f),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Purple
                     )
                 ) {
-                    Text(if (step == 2) "مراجعة المتابعة" else "التالي")
+                    Text(
+                        if (step == 2)
+                            "مراجعة المتابعة"
+                        else
+                            "التالي"
+                    )
                 }
             }
+
+
         }
 
 
         // 10. Review and Submission
+// 10. Review and Submission
 
         if (showReview) {
             AlertDialog(
-                onDismissRequest = { showReview = false },
-                title = { Text("مراجعة بيانات المتابعة") },
+                onDismissRequest = {
+                    followUpViewModel.dismissReview()
+                },
+                title = {
+                    Text("مراجعة بيانات المتابعة")
+                },
                 text = {
-                    Text(
-                        "الوزن: $weight كجم\n" +
-                                "الالتزام: $adherence\n" +
-                                "الماء: $water\n" +
-                                "الطاقة: $energy\n" +
-                                "طلب تعديل الخطة: " +
-                                if (requestPlanChange) "نعم" else "لا"
-                    )
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("الوزن: $weight كجم")
+                        Text("الالتزام: $adherence")
+                        Text("الماء: $water")
+                        Text("الطاقة: $energy")
+                        Text("الصعوبات: ${difficulty.ifBlank { "لا يوجد" }}")
+                        Text("الملاحظات: ${notes.ifBlank { "لا يوجد" }}")
+                        Text(
+                            "طلب تعديل الخطة: " +
+                                    if (requestPlanChange) "نعم" else "لا"
+                        )
+
+                        if (state.isSubmitting) {
+                            CircularProgressIndicator(
+                                color = Purple,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Text("جاري حفظ المتابعة...")
+                        }
+
+                        state.submissionError?.let { message ->
+                            Text(
+                                text = message,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
                 },
                 confirmButton = {
-                    TextButton(onClick = {
-                        showReview = false
-                        onSubmitFollowUp()
-                    }) {
+                    TextButton(
+                        onClick = {
+                            followUpViewModel.submitFollowUp()
+                        },
+                        enabled = !state.isSubmitting
+                    ) {
                         Text("تأكيد")
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showReview = false }) {
+                    TextButton(
+                        onClick = {
+                            followUpViewModel.dismissReview()
+                        },
+                        enabled = !state.isSubmitting
+                    ) {
                         Text("تعديل")
                     }
                 }

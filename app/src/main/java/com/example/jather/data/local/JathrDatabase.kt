@@ -13,9 +13,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         MealEntity::class,
         UserProfileEntity::class,
         AvailabilityEntity::class,
-        UserDetailsEntity::class
+        UserDetailsEntity::class,
+        FollowUpEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class JathrDatabase : RoomDatabase() {
@@ -24,6 +25,8 @@ abstract class JathrDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
     abstract fun availabilityDao(): AvailabilityDao
     abstract fun userDetailsDao(): UserDetailsDao
+
+    abstract fun followUpDao(): FollowUpDao
 
     companion object {
         @Volatile
@@ -118,13 +121,43 @@ abstract class JathrDatabase : RoomDatabase() {
             }
         }
 
+        // Adds the weekly follow-up table without changing existing tables.
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+            CREATE TABLE IF NOT EXISTS `weekly_followup` (
+                `followUpId` TEXT NOT NULL,
+                `clientId` TEXT NOT NULL,
+                `careId` TEXT,
+                `weekStartDate` TEXT NOT NULL,
+                `weightKg` REAL NOT NULL,
+                `waistCm` REAL,
+                `adherenceLevel` TEXT NOT NULL,
+                `waterIntakeBand` TEXT NOT NULL,
+                `energyLevel` TEXT NOT NULL,
+                `difficulty` TEXT NOT NULL,
+                `clientNotes` TEXT NOT NULL,
+                `requestPlanChange` INTEGER NOT NULL,
+                `reviewStatus` TEXT NOT NULL,
+                `submittedAt` INTEGER NOT NULL,
+                PRIMARY KEY(`followUpId`)
+            )
+        """)
+
+                db.execSQL("""
+            CREATE UNIQUE INDEX IF NOT EXISTS
+            `index_weekly_followup_clientId_weekStartDate`
+            ON `weekly_followup` (`clientId`, `weekStartDate`)
+        """)
+            }
+        }
         fun getInstance(context: Context): JathrDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     JathrDatabase::class.java,
                     "jathr.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_1_3, MIGRATION_3_4, MIGRATION_4_5)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_1_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                  .build().also { instance = it }
             }
         }
