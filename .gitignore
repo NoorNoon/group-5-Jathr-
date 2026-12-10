@@ -15,3 +15,19 @@
 local.properties
 .kotlin/
 /.idea/.name
+
+# Local Android Studio files
+.idea/
+.gradle/
+.kotlin/
+local.properties
+
+# Generated files
+**/build/
+*.apk
+*.aab
+
+# Temporary files
+conflicts.txt
+Jathr_Full_Code.txt
+Jathr_UI_Code.txt
