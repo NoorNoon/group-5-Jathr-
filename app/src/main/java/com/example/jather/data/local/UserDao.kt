@@ -19,4 +19,5 @@ interface UserDao {
 
     @Query("SELECT * FROM user_profile")
     fun observeUsers(): Flow<List<UserProfileEntity>>
+
 }
