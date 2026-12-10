@@ -4,6 +4,7 @@ import com.example.jather.data.local.FollowUpDao
 import com.example.jather.data.local.FollowUpEntity
 import com.example.jather.data.local.UserDetailsDao
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 class FollowUpRepository(
     private val followUpDao: FollowUpDao,
@@ -60,5 +61,16 @@ class FollowUpRepository(
             ?.weightKg
             ?.toDoubleOrNull()
             ?.takeIf { it.isFinite() && it > 0 }
+    }
+    // 7. Observe the profile weight for Progress
+    fun observeProfileWeight(
+        clientId: String
+    ): Flow<Double?> {
+        return userDetailsDao.observeDetails(clientId)
+            .map { details ->
+                details?.weightKg
+                    ?.toDoubleOrNull()
+                    ?.takeIf { it.isFinite() && it > 0 }
+            }
     }
 }

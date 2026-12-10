@@ -17,7 +17,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
 import androidx.navigation.NavController
 import com.example.jather.ui.components.JathrScaffold
 import androidx.compose.ui.geometry.Offset
@@ -26,9 +25,15 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.draw.clip
 import com.example.jather.ui.theme.*
 import com.example.jather.navigation.Screen
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
 fun ProgressScreen(navController: NavController) {
+    // 1. Connect the screen to its ViewModel
+    val progressViewModel: ProgressViewModel = viewModel()
+
+// 2. Observe the screen state
+    val state by progressViewModel.uiState.collectAsState()
     JathrScaffold(
         title = "",
         navController = navController,
@@ -77,6 +82,30 @@ fun ProgressScreen(navController: NavController) {
                 }
             }
 
+            // Show loading status
+            if (state.isLoading) {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = JathrPrimary,
+                    trackColor = JathrLavender
+                )
+
+                Text(
+                    text = "جاري تحميل بيانات التقدم...",
+                    fontSize = 13.sp,
+                    color = JathrTextSecondary
+                )
+            }
+
+// Show database error
+            state.error?.let { message ->
+                Text(
+                    text = message,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+
             // Section A — Progress Overview Card
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -100,7 +129,9 @@ fun ProgressScreen(navController: NavController) {
                                 color = JathrTextSecondary
                             )
                             Text(
-                                text = "٧٠٫٢ كجم",
+                                text = state.currentWeight?.let {
+                                    "${toArabicNumber(it)} كجم"
+                                } ?: "—",
                                 fontSize = 22.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = JathrPrimary
@@ -113,7 +144,9 @@ fun ProgressScreen(navController: NavController) {
                                 color = JathrTextSecondary
                             )
                             Text(
-                                text = "٦٦٫٠ كجم",
+                                text = state.targetWeight?.let {
+                                    "${toArabicNumber(it)} كجم"
+                                } ?: "غير محدد",
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = JathrTextMain
@@ -127,11 +160,28 @@ fun ProgressScreen(navController: NavController) {
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("البداية: ٧٤ كجم", fontSize = 11.sp, color = JathrTextSecondary)
-                            Text("خسرتِ ٣٫٨ من ٨ كجم", fontSize = 11.sp, color = JathrPrimary, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                text = state.initialWeight?.let {
+                                    "البداية: ${toArabicNumber(it)} كجم"
+                                } ?: "البداية: غير محددة",
+                                fontSize = 11.sp,
+                                color = JathrTextSecondary
+                            )
+                            Text(
+                                text = state.totalWeightChange?.let {
+                                    when {
+                                        it < 0 -> "خسرتِ ${toArabicNumber(-it)} كجم"
+                                        it > 0 -> "زيادة ${toArabicNumber(it)} كجم"
+                                        else -> "لا يوجد تغير في الوزن"
+                                    }
+                                } ?: "لا توجد بيانات كافية",
+                                fontSize = 11.sp,
+                                color = JathrPrimary,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                         LinearProgressIndicator(
-                            progress = { 0.48f },
+                            progress = { state.progressFraction ?: 0f },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(8.dp)
@@ -139,6 +189,17 @@ fun ProgressScreen(navController: NavController) {
                             color = JathrPrimary,
                             trackColor = JathrLavender
                         )
+                        // Explain when progress cannot be calculated
+                        if (state.progressFraction == null &&
+                            !state.isLoading &&
+                            state.error == null
+                        ) {
+                            Text(
+                                text = "نسبة التقدم غير متاحة حاليًا",
+                                fontSize = 11.sp,
+                                color = JathrTextSecondary
+                            )
+                        }
                     }
                 }
             }
@@ -170,7 +231,7 @@ fun ProgressScreen(navController: NavController) {
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(
-                                text = "بيانات تجريبية",
+                                text = "سجل المتابعة",
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 fontSize = 10.sp,
                                 color = JathrPrimary,
@@ -179,8 +240,25 @@ fun ProgressScreen(navController: NavController) {
                         }
                     }
 
-                    val weights = listOf(72.5f, 72.0f, 71.5f, 70.9f, 70.5f, 70.2f)
-                    val weeks = listOf("أسبوع ١", "أسبوع ٢", "أسبوع ٣", "أسبوع ٤", "أسبوع ٥", "أسبوع ٦")
+                    // Get real weight measurements from the UI State
+                    val weights = state.weightHistory.map {
+                        it.weightKg.toFloat()
+                    }
+
+// Get the corresponding dates
+                    val weeks = state.weightHistory.map {
+                        it.weekStartDate.takeLast(5)
+                    }
+                    // Show a message when no follow-ups are available
+                    if (weights.isEmpty() && !state.isLoading && state.error == null) {
+                        Text(
+                            text = "لا توجد قياسات أسبوعية مسجلة بعد",
+                            modifier = Modifier.fillMaxWidth(),
+                            fontSize = 13.sp,
+                            color = JathrTextSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                    }
 
                     Box(
                         modifier = Modifier
@@ -198,7 +276,11 @@ fun ProgressScreen(navController: NavController) {
                             val usableHeight = height - paddingVertical * 2
 
                             val points = weights.mapIndexed { index, weight ->
-                                val x = index * (width / (weights.size - 1))
+                                val x = if (weights.size == 1) {
+                                    width / 2f
+                                } else {
+                                    index * (width / (weights.size - 1))
+                                }
                                 val y = paddingVertical + usableHeight * (1f - (weight - minWeight) / range)
                                 Offset(x, y)
                             }
@@ -273,8 +355,25 @@ fun ProgressScreen(navController: NavController) {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text("التغيير الأسبوعي", fontSize = 12.sp, color = JathrTextSecondary)
-                        Text("-٠٫٧ كجم", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
-                        Text("ممتاز مقارنة بالهدف", fontSize = 10.sp, color = JathrTextSecondary)
+                        Text(
+                            text = state.weeklyChange?.let {
+                                val sign = if (it > 0) "+" else ""
+                                "$sign${toArabicNumber(it)} كجم"
+                            } ?: "—",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = JathrPrimary
+                        )
+
+                        Text(
+                            text = if (state.weeklyChange != null) {
+                                "مقارنة بالأسبوع السابق"
+                            } else {
+                                "يتطلب قياسين أسبوعيين متتاليين"
+                            },
+                            fontSize = 10.sp,
+                            color = JathrTextSecondary
+                        )
                     }
                 }
 
@@ -290,8 +389,22 @@ fun ProgressScreen(navController: NavController) {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text("الالتزام بالخطة", fontSize = 12.sp, color = JathrTextSecondary)
-                        Text("٩٠٪", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = JathrPrimary)
-                        Text("التزام عالي هذا الأسبوع", fontSize = 10.sp, color = JathrTextSecondary)
+                        Text(
+                            text = state.adherenceLevel ?: "—",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = JathrPrimary
+                        )
+
+                        Text(
+                            text = if (state.adherenceLevel != null) {
+                                "حسب متابعة هذا الأسبوع"
+                            } else {
+                                "لم تسجل متابعة هذا الأسبوع"
+                            },
+                            fontSize = 10.sp,
+                            color = JathrTextSecondary
+                        )
                     }
                 }
             }
