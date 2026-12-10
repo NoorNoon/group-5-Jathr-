@@ -19,6 +19,23 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+private fun normalizeName(name: String): String {
+    return name.trim()
+        .replace(Regex("\\s+"), " ")
+        .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
+        .replace('ة', 'ه')
+        .replace('ى', 'ي')
+}
+
+fun findClientByName(name: String?, clients: List<Client>): Client? {
+    if (name.isNullOrBlank()) return null
+    val wanted = normalizeName(name)
+    clients.find { normalizeName(it.name) == wanted }?.let { return it }
+    val firstName = wanted.substringBefore(" ")
+    val sameFirstName = clients.filter { normalizeName(it.name).substringBefore(" ") == firstName }
+    return sameFirstName.singleOrNull()
+}
+
 object PlanRepository {
 
     const val CURRENT_CLIENT_ID = DemoData.CURRENT_CLIENT_ID
@@ -57,6 +74,10 @@ object PlanRepository {
 
     fun getClient(clientId: Int): Client? {
         return clients.find { it.id == clientId }
+    }
+
+    fun clientIdForName(name: String?): Int? {
+        return findClientByName(name, clients)?.id
     }
 
     fun latestPlanFor(clientId: Int, allPlans: List<DietPlan> = _plans.value): DietPlan? {
