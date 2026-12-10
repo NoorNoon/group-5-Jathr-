@@ -31,6 +31,23 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
+ * Normalizes numeric input strings by converting Arabic-Indic digits (٠-٩) to Western Arabic digits (0-9).
+ */
+fun normalizeNumericInput(input: String): String {
+    return input.trim()
+        .replace('٠', '0')
+        .replace('١', '1')
+        .replace('٢', '2')
+        .replace('٣', '3')
+        .replace('٤', '4')
+        .replace('٥', '5')
+        .replace('٦', '6')
+        .replace('٧', '7')
+        .replace('٨', '8')
+        .replace('٩', '9')
+}
+
+/**
  * Shared state store for multi-step Nutrition Assessment to ensure data persistence across steps.
  */
 object AssessmentStateStore {
@@ -94,12 +111,12 @@ class AssessmentViewModel(application: Application) : AndroidViewModel(applicati
      */
     fun saveAssessment(onCompleted: () -> Unit) {
         viewModelScope.launch {
-            val ageInt = age.toIntOrNull() ?: 0
-            val heightDbl = heightInput.toDoubleOrNull() ?: 0.0
-            val initWeightDbl = weightInput.toDoubleOrNull() ?: 0.0
+            val ageInt = normalizeNumericInput(age).toIntOrNull() ?: 0
+            val heightDbl = normalizeNumericInput(heightInput).toDoubleOrNull() ?: 0.0
+            val initWeightDbl = normalizeNumericInput(weightInput).toDoubleOrNull() ?: 0.0
 
             if (ageInt <= 0 || ageInt > 120) {
-                errorMessage = "يرجى إدخال عمر صحيح بين 1 و 120 سنة"
+                errorMessage = "يرجى إدخال عمر صحيح بين 1 و 120 سنة (العمر المدخل: $age)"
                 return@launch
             }
             if (heightDbl <= 0.0) {
@@ -111,7 +128,7 @@ class AssessmentViewModel(application: Application) : AndroidViewModel(applicati
                 return@launch
             }
 
-            val targetWeightDbl = targetWeight.toDoubleOrNull() ?: initWeightDbl
+            val targetWeightDbl = normalizeNumericInput(targetWeight).toDoubleOrNull() ?: initWeightDbl
 
             val clientProfile = ClientProfileEntity(
                 userId = userId,
@@ -209,11 +226,11 @@ fun AssessmentStep1Screen(navController: NavController, viewModel: AssessmentVie
             Spacer(modifier = Modifier.height(32.dp))
             Button(
                 onClick = {
-                    val a = viewModel.age.toIntOrNull() ?: 0
-                    val h = viewModel.heightInput.toDoubleOrNull() ?: 0.0
-                    val w = viewModel.weightInput.toDoubleOrNull() ?: 0.0
+                    val a = normalizeNumericInput(viewModel.age).toIntOrNull() ?: 0
+                    val h = normalizeNumericInput(viewModel.heightInput).toDoubleOrNull() ?: 0.0
+                    val w = normalizeNumericInput(viewModel.weightInput).toDoubleOrNull() ?: 0.0
                     if (a <= 0 || a > 120 || h <= 0.0 || w <= 0.0) {
-                        viewModel.errorMessage = "يرجى إدخال قيم صحيحة للعمر، الطول، والوزن أكبر من صفر"
+                        viewModel.errorMessage = "يرجى إدخال قيم صحيحة للعمر (بين 1 و 120)، الطول، والوزن أكبر من صفر"
                     } else {
                         viewModel.errorMessage = null
                         navController.navigate(Screen.AssessmentStep2.route)
