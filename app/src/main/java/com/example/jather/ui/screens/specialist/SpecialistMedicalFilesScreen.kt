@@ -16,6 +16,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import com.example.jather.navigation.navigateToSpecialistAnalysisReview
@@ -23,26 +24,13 @@ import com.example.jather.ui.components.specialist.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
 
-data class SpecialistFile(
-    val id: Int,
-    val name: String,
-    val type: String,
-    val date: String,
-    val size: String,
-    val status: String
-)
-
-val mockFiles = listOf(
-    SpecialistFile(1, "تحليل الدم الشامل.pdf", "تحليل", "٢٨ سبتمبر", "١٫٢ ميجابايت", "بانتظار المراجعة"),
-    SpecialistFile(2, "تقرير فيتامين د.pdf", "تقرير", "١٥ سبتمبر", "٨٥٠ كيلوبايت", "مراجَع"),
-    SpecialistFile(3, "وصفة طبية.jpg", "وصفة", "١٠ سبتمبر", "٢٫١ ميجابايت", "مراجَع")
-)
-
 @Composable
-fun SpecialistMedicalFilesScreen(navController: NavController, clientId: Int = 1) {
+fun SpecialistMedicalFilesScreen(navController: NavController, clientId: Int = 1, viewModel: SpecialistMedicalFilesViewModel = viewModel()) {
+    val uiState by viewModel.uiState.collectAsState()
     var selectedFilter by remember { mutableStateOf("الكل") }
 
-    val filteredFiles = mockFiles.filter { file ->
+    val filesList = if (uiState.files.isNotEmpty()) uiState.files else mockFiles
+    val filteredFiles = filesList.filter { file ->
         when (selectedFilter) {
             "نتائج التحليل" -> file.type == "تحليل"
             "التقارير" -> file.type == "تقرير"
@@ -93,21 +81,44 @@ fun SpecialistMedicalFilesScreen(navController: NavController, clientId: Int = 1
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            if (filteredFiles.isEmpty()) {
-                Text(
-                    text = "لا توجد ملفات في هذا التصنيف",
-                    color = SpecialistTextSecondary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 32.dp)
-                )
-            } else {
-                filteredFiles.forEach { file ->
-                    SpecialistFileCard(
-                        file = file,
-                        onViewClick = { navController.navigateToSpecialistAnalysisReview(file.id) }
+            when {
+                uiState.isLoading -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 40.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = SpecialistPrimary)
+                    }
+                }
+                uiState.errorMessage != null -> {
+                    Text(
+                        text = "خطأ: ${uiState.errorMessage}",
+                        color = Color.Red,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 32.dp)
                     )
+                }
+                filteredFiles.isEmpty() -> {
+                    Text(
+                        text = "لا توجد ملفات في هذا التصنيف",
+                        color = SpecialistTextSecondary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 32.dp)
+                    )
+                }
+                else -> {
+                    filteredFiles.forEach { file ->
+                        SpecialistFileCard(
+                            file = file,
+                            onViewClick = { navController.navigateToSpecialistAnalysisReview(file.id) }
+                        )
+                    }
                 }
             }
 

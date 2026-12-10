@@ -17,6 +17,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import com.example.jather.ui.components.specialist.*
@@ -28,11 +29,14 @@ import androidx.compose.material.icons.outlined.Person
 
 @Composable
 fun MedicalAnalysisReviewScreen(navController: NavController, fileId: Int = 1) {
-    val file = mockFiles.find { it.id == fileId } ?: mockFiles[0]
-    val client = mockClients[0]
+    val viewModel: MedicalAnalysisReviewViewModel = viewModel { MedicalAnalysisReviewViewModel(navController.context.applicationContext as android.app.Application, fileId) }
+    val uiState by viewModel.uiState.collectAsState()
 
-    var reviewStatus by remember { mutableStateOf("بانتظار المراجعة") }
-    var reviewNote by remember { mutableStateOf("") }
+    val file = uiState.file ?: mockFiles[0]
+    val client = uiState.client ?: mockClients[0]
+
+    var reviewStatus by remember { mutableStateOf(uiState.reviewStatus) }
+    var reviewNote by remember { mutableStateOf(uiState.reviewNote) }
     var showSuccessMessage by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -245,15 +249,18 @@ fun MedicalAnalysisReviewScreen(navController: NavController, fileId: Int = 1) {
             SpecialistPrimaryButton(
                 text = "تسجيل المراجعة",
                 onClick = {
+                    viewModel.updateStatus(reviewStatus)
+                    viewModel.updateNote(reviewNote)
+                    viewModel.saveReview()
                     showSuccessMessage = true
                     scope.launch {
-                        delay(1200)
+                        delay(1200L)
                         navController.popBackStack()
                     }
                 }
             )
 
-            if (showSuccessMessage) {
+            if (showSuccessMessage || uiState.isSaved) {
                 Text(
                     text = "تم تسجيل المراجعة",
                     color = SpecialistGreen,

@@ -17,6 +17,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import com.example.jather.navigation.Screen
@@ -31,244 +32,278 @@ import androidx.compose.material.icons.outlined.Person
 
 @Composable
 fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
-    val client = mockClients.find { it.id == clientId } ?: mockClients[0]
+    val viewModel: ClientProfileViewModel = viewModel { ClientProfileViewModel(navController.context.applicationContext as android.app.Application, clientId) }
+    val uiState by viewModel.uiState.collectAsState()
+
     var selectedTab by remember { mutableStateOf("الملخص") }
     var noteText by remember { mutableStateOf("") }
     var snackbarMessage by remember { mutableStateOf<String?>(null) }
 
     val tabs = listOf("الملخص", "الصحة", "الملفات", "المتابعات")
+    val client = uiState.client ?: mockClients.find { it.id == clientId } ?: mockClients[0]
+
+    // Sync noteText with saved note once loaded
+    LaunchedEffect(uiState.specialistNote) {
+        if (uiState.specialistNote.isNotBlank() && noteText.isBlank()) {
+            noteText = uiState.specialistNote
+        }
+    }
 
     JathrScrollScreen(
         navController = navController,
         title = client.name,
-        subtitle = "إنقاص الوزن · ٢٨ سنة",
+        subtitle = "${client.goal} · ٢٨ سنة",
         onBack = { navController.popBackStack() },
         selectedBottomTab = 1
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White)
-                    .border(1.dp, SpecialistBorder, RoundedCornerShape(16.dp))
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+        when {
+            uiState.isLoading -> {
                 Box(
                     modifier = Modifier
-                        .size(60.dp)
-                        .background(SpecialistLavender, CircleShape),
+                        .fillMaxWidth()
+                        .padding(vertical = 40.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Person,
-                        contentDescription = client.name,
-                        tint = SpecialistPrimary,
-                        modifier = Modifier.size(36.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(16.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = client.name,
-                        color = SpecialistDarkPurple,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "${client.goal} · ٢٨ سنة",
-                        color = SpecialistTextSecondary,
-                        fontSize = 13.sp
-                    )
+                    CircularProgressIndicator(color = SpecialistPrimary)
                 }
             }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                tabs.forEach { tab ->
-                    val isSelected = selectedTab == tab
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (isSelected) SpecialistPrimary else Color.White)
-                            .border(1.dp, if (isSelected) SpecialistPrimary else SpecialistBorder, RoundedCornerShape(12.dp))
-                            .clickable { selectedTab = tab }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = tab,
-                            color = if (isSelected) Color.White else SpecialistTextMain,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1
-                        )
-                    }
-                }
+            uiState.errorMessage != null -> {
+                Text(
+                    text = "خطأ: ${uiState.errorMessage}",
+                    color = Color.Red,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 32.dp)
+                )
             }
-
-            when (selectedTab) {
-                "الملخص" -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            StatCard(title = "الوزن الحالي", value = "٧٠٫٢ كجم", modifier = Modifier.weight(1f))
-                            StatCard(title = "الفرق منذ البداية", value = "−٣٫٨", modifier = Modifier.weight(1f))
-                            StatCard(title = "الالتزام", value = "٩٠٪", modifier = Modifier.weight(1f))
-                        }
-                    }
-                }
-                "الصحة" -> {
-                    Column(
+            else -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
                             .background(Color.White)
                             .border(1.dp, SpecialistBorder, RoundedCornerShape(16.dp))
                             .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "الملخص الصحي والحساسيات",
-                            color = SpecialistDarkPurple,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "تعاني العميلة من ضغط الدم المعتدل وحساسية اللاكتوز. لا توجد موانع طبية قوية للحمية المقترحة.",
-                            color = SpecialistTextSecondary,
-                            fontSize = 13.sp
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        SpecialistSecondaryButton(
-                            text = "عرض التقييم الغذائي",
-                            onClick = { navController.navigateToSpecialistAssessment(client.id) }
-                        )
-                    }
-                }
-                "الملفات" -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color.White)
-                            .border(1.dp, SpecialistBorder, RoundedCornerShape(16.dp))
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            text = "الملفات الطبية المرفوعة",
-                            color = SpecialistDarkPurple,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        FileRow(fileName = "تحليل الدم الشامل.pdf", type = "تحليل", onViewClick = { navController.navigateToSpecialistAnalysisReview(1) })
-                        FileRow(fileName = "تقرير فيتامين د.pdf", type = "تقرير", onViewClick = { navController.navigateToSpecialistAnalysisReview(2) })
-                        FileRow(fileName = "وصفة طبية.jpg", type = "وصفة", onViewClick = { navController.navigateToSpecialistAnalysisReview(3) })
-
-                        TextButton(
-                            onClick = { navController.navigateToSpecialistFiles(client.id) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(text = "عرض كل الملفات", color = SpecialistPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        }
-                    }
-                }
-                "المتابعات" -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color.White)
-                            .border(1.dp, SpecialistBorder, RoundedCornerShape(16.dp))
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            text = "ملاحظات وتوصيات الأخصائي",
-                            color = SpecialistDarkPurple,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        OutlinedTextField(
-                            value = noteText,
-                            onValueChange = { noteText = it },
-                            placeholder = { Text("اكتب ملاحظة أو توصية للعميلة", color = SpecialistTextSecondary, fontSize = 13.sp) },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = SpecialistPrimary,
-                                unfocusedBorderColor = SpecialistBorder
-                            ),
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .height(110.dp)
-                        )
-                        SpecialistSecondaryButton(
-                            text = "إرسال الملاحظة",
-                            onClick = {
-                                snackbarMessage = "تم إرسال الملاحظة بنجاح"
-                                noteText = ""
-                            }
-                        )
-                        if (snackbarMessage != null) {
+                                .size(60.dp)
+                                .background(SpecialistLavender, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Person,
+                                contentDescription = client.name,
+                                tint = SpecialistPrimary,
+                                modifier = Modifier.size(36.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = snackbarMessage!!,
-                                color = SpecialistGreen,
-                                fontSize = 12.sp,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth()
+                                text = client.name,
+                                color = SpecialistDarkPurple,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "${client.goal} · ٢٨ سنة",
+                                color = SpecialistTextSecondary,
+                                fontSize = 13.sp
                             )
                         }
                     }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        tabs.forEach { tab ->
+                            val isSelected = selectedTab == tab
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (isSelected) SpecialistPrimary else Color.White)
+                                    .border(1.dp, if (isSelected) SpecialistPrimary else SpecialistBorder, RoundedCornerShape(12.dp))
+                                    .clickable { selectedTab = tab }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = tab,
+                                    color = if (isSelected) Color.White else SpecialistTextMain,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    when (selectedTab) {
+                        "الملخص" -> {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    StatCard(title = "الوزن الحالي", value = "${uiState.details?.weightKg?.ifBlank { "٧٠٫٢" } ?: "٧٠٫٢"} كجم", modifier = Modifier.weight(1f))
+                                    StatCard(title = "الفرق منذ البداية", value = "−٣٫٨", modifier = Modifier.weight(1f))
+                                    StatCard(title = "الالتزام", value = "٩٠٪", modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                        "الصحة" -> {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(Color.White)
+                                    .border(1.dp, SpecialistBorder, RoundedCornerShape(16.dp))
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    text = "الملخص الصحي والحساسيات",
+                                    color = SpecialistDarkPurple,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "الهدف: ${uiState.details?.goal?.ifBlank { client.goal } ?: client.goal}\nالحساسيات: ${uiState.details?.allergies?.ifBlank { "حساسية اللاكتوز" } ?: "حساسية اللاكتوز"}",
+                                    color = SpecialistTextSecondary,
+                                    fontSize = 13.sp
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                SpecialistSecondaryButton(
+                                    text = "عرض التقييم الغذائي",
+                                    onClick = { navController.navigateToSpecialistAssessment(client.id) }
+                                )
+                            }
+                        }
+                        "الملفات" -> {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(Color.White)
+                                    .border(1.dp, SpecialistBorder, RoundedCornerShape(16.dp))
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    text = "الملفات الطبية المرفوعة",
+                                    color = SpecialistDarkPurple,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+
+                                FileRow(fileName = "تحليل الدم الشامل.pdf", type = "تحليل", onViewClick = { navController.navigateToSpecialistAnalysisReview(1) })
+                                FileRow(fileName = "تقرير فيتامين د.pdf", type = "تقرير", onViewClick = { navController.navigateToSpecialistAnalysisReview(2) })
+                                FileRow(fileName = "وصفة طبية.jpg", type = "وصفة", onViewClick = { navController.navigateToSpecialistAnalysisReview(3) })
+
+                                TextButton(
+                                    onClick = { navController.navigateToSpecialistFiles(client.id) },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(text = "عرض كل الملفات", color = SpecialistPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                }
+                            }
+                        }
+                        "المتابعات" -> {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(Color.White)
+                                    .border(1.dp, SpecialistBorder, RoundedCornerShape(16.dp))
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    text = "ملاحظات وتوصيات الأخصائي",
+                                    color = SpecialistDarkPurple,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                OutlinedTextField(
+                                    value = noteText,
+                                    onValueChange = { noteText = it },
+                                    placeholder = { Text("اكتب ملاحظة أو توصية للعميلة", color = SpecialistTextSecondary, fontSize = 13.sp) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = SpecialistPrimary,
+                                        unfocusedBorderColor = SpecialistBorder
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(110.dp)
+                                )
+                                SpecialistSecondaryButton(
+                                    text = "إرسال الملاحظة",
+                                    onClick = {
+                                        viewModel.saveSpecialistNote(noteText)
+                                        snackbarMessage = "تم إرسال وحفظ الملاحظة بنجاح"
+                                    }
+                                )
+                                if (snackbarMessage != null) {
+                                    Text(
+                                        text = snackbarMessage!!,
+                                        color = SpecialistGreen,
+                                        fontSize = 12.sp,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color.White)
+                            .border(1.dp, SpecialistBorder, RoundedCornerShape(16.dp))
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "الخطة الحالية",
+                                color = SpecialistTextSecondary,
+                                fontSize = 13.sp
+                            )
+                            Text(
+                                text = "الأسبوع ${client.week}",
+                                color = SpecialistDarkPurple,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        SpecialistPrimaryButton(
+                            text = "تعديل الخطة الغذائية",
+                            onClick = { navController.navigateToPlanEditor(client.id) }
+                        )
+                    }
                 }
-            }
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White)
-                    .border(1.dp, SpecialistBorder, RoundedCornerShape(16.dp))
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "الخطة الحالية",
-                        color = SpecialistTextSecondary,
-                        fontSize = 13.sp
-                    )
-                    Text(
-                        text = "الأسبوع ٣",
-                        color = SpecialistDarkPurple,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                SpecialistPrimaryButton(
-                    text = "تعديل الخطة الغذائية",
-                    onClick = { navController.navigateToPlanEditor(client.id) }
-                )
             }
         }
     }

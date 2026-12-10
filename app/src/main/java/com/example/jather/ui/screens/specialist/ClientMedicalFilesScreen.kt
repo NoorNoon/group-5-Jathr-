@@ -23,34 +23,20 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import com.example.jather.navigation.Screen
 import com.example.jather.ui.components.JathrBottomBar
-import com.example.jather.ui.components.bottomNavItems
 import com.example.jather.ui.components.specialist.*
 
-private data class MyFile(val id: Int, val name: String, val type: String, val meta: String, val status: String)
-
 @Composable
-fun ClientMedicalFilesScreen(navController: NavController) {
-    val files = remember {
-        mutableStateListOf(
-            MyFile(1, "وصفة طبية.jpg", "الوصفات", "JPG · ١٫٤ ميجابايت · اليوم", "جار الرفع"),
-            MyFile(2, "تحليل الدم الشامل.pdf", "نتائج التحليل", "PDF · ٢٫١ ميجابايت · ٢٨ سبتمبر", "مشاركة"),
-            MyFile(3, "تقرير فيتامين د.pdf", "نتائج التحليل", "PDF · ٠٫٨ ميجابايت · ٢٨ سبتمبر", "مشاركة"),
-            MyFile(4, "تقرير تكوين الجسم.pdf", "التقارير", "PDF · ١٫٢ ميجابايت · ١٥ سبتمبر", "مشاركة")
-        )
-    }
-    var nextId by remember { mutableStateOf(5) }
+fun ClientMedicalFilesScreen(navController: NavController, viewModel: ClientMedicalFilesViewModel = viewModel()) {
+    val uiState by viewModel.uiState.collectAsState()
     var filter by remember { mutableStateOf("الكل") }
     val scrollState: ScrollState = rememberScrollState()
 
-    fun addMock(label: String) {
-        files.add(0, MyFile(nextId++, "ملف جديد ($label)", "التقارير", "٠٫٥ ميجابايت · اليوم", "جار الرفع"))
-    }
-
-    val shown = files.filter { filter == "الكل" || it.type == filter }
+    val shown = uiState.files.filter { filter == "الكل" || it.type == filter }
 
     SpecialistRtlScreen {
         Scaffold(
@@ -72,7 +58,6 @@ fun ClientMedicalFilesScreen(navController: NavController) {
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        // صندوق الرفع المنقط
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -100,7 +85,7 @@ fun ClientMedicalFilesScreen(navController: NavController) {
                                             .clip(RoundedCornerShape(12.dp))
                                             .background(Color.White)
                                             .border(1.dp, SpecialistBorder, RoundedCornerShape(12.dp))
-                                            .clickable { addMock(label) }
+                                            .clickable { viewModel.addFile(label) }
                                             .padding(vertical = 12.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
@@ -112,7 +97,6 @@ fun ClientMedicalFilesScreen(navController: NavController) {
                             }
                         }
 
-                        // الفلاتر
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("الكل", "نتائج التحليل", "التقارير", "الوصفات").forEach { f ->
                                 val sel = filter == f
@@ -133,56 +117,64 @@ fun ClientMedicalFilesScreen(navController: NavController) {
                         }
 
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("الملفات المرفوعة (${files.size})", color = SpecialistDarkPurple, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text("الملفات المرفوعة (${uiState.files.size})", color = SpecialistDarkPurple, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             Text("الأحدث أولًا", color = SpecialistTextSecondary, fontSize = 11.sp)
                         }
 
-                        if (shown.isEmpty()) {
-                            Text("لا توجد ملفات هنا", color = SpecialistTextSecondary, textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp))
-                        }
-
-                        shown.forEach { f ->
-                            val uploading = f.status == "جار الرفع"
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(Color.White)
-                                    .border(1.dp, SpecialistBorder, RoundedCornerShape(16.dp))
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    Modifier.size(44.dp).background(SpecialistLavender, RoundedCornerShape(12.dp)),
-                                    contentAlignment = Alignment.Center
-                                ) { Text(if (f.name.endsWith(".jpg")) "🖼" else "📄", fontSize = 20.sp) }
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(f.name, color = SpecialistDarkPurple, fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f, false))
-                                        Spacer(Modifier.width(8.dp))
+                        when {
+                            uiState.isLoading -> {
+                                Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(color = SpecialistPrimary)
+                                }
+                            }
+                            shown.isEmpty() -> {
+                                Text("لا توجد ملفات هنا", color = SpecialistTextSecondary, textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp))
+                            }
+                            else -> {
+                                shown.forEach { f ->
+                                    val uploading = f.status == "جار الرفع"
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(Color.White)
+                                            .border(1.dp, SpecialistBorder, RoundedCornerShape(16.dp))
+                                            .padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            Modifier.size(44.dp).background(SpecialistLavender, RoundedCornerShape(12.dp)),
+                                            contentAlignment = Alignment.Center
+                                        ) { Text(if (f.name.endsWith(".jpg")) "🖼" else "📄", fontSize = 20.sp) }
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(f.name, color = SpecialistDarkPurple, fontSize = 14.sp,
+                                                    fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f, false))
+                                                Spacer(Modifier.width(8.dp))
+                                                Text(
+                                                    f.status,
+                                                    color = if (uploading) SpecialistAmber else SpecialistGreen,
+                                                    fontSize = 10.sp,
+                                                    modifier = Modifier
+                                                        .background(if (uploading) SpecialistAmberBg else SpecialistGreenBg, RoundedCornerShape(10.dp))
+                                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                            Spacer(Modifier.height(4.dp))
+                                            Text("${f.type} · ${f.meta}", color = SpecialistTextSecondary, fontSize = 11.sp)
+                                        }
                                         Text(
-                                            f.status,
-                                            color = if (uploading) SpecialistAmber else SpecialistGreen,
-                                            fontSize = 10.sp,
+                                            "🗑",
+                                            fontSize = 20.sp,
                                             modifier = Modifier
-                                                .background(if (uploading) SpecialistAmberBg else SpecialistGreenBg, RoundedCornerShape(10.dp))
-                                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable { viewModel.removeFile(f.id) }
+                                                .padding(8.dp)
                                         )
                                     }
-                                    Spacer(Modifier.height(4.dp))
-                                    Text("${f.type} · ${f.meta}", color = SpecialistTextSecondary, fontSize = 11.sp)
                                 }
-                                Text(
-                                    "🗑",
-                                    fontSize = 20.sp,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable { files.removeAll { it.id == f.id } }
-                                        .padding(8.dp)
-                                )
                             }
                         }
 

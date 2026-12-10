@@ -17,14 +17,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
-import com.example.jather.navigation.Screen
-import com.example.jather.navigation.navigateToSpecialistAnalysisReview
-import com.example.jather.navigation.navigateToSpecialistAssessment
 import com.example.jather.data.DemoData
 import com.example.jather.navigation.navigateToSpecialistClient
-import com.example.jather.navigation.navigateToSpecialistFiles
 import com.example.jather.ui.components.specialist.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Person
@@ -37,17 +34,18 @@ data class SpecialistClient(
     val status: String
 )
 
-// Same clients and ids as the plans screens (see DemoData)
 val mockClients = DemoData.clients.map {
     SpecialistClient(it.id, it.name, it.goal, it.week, it.status)
 }
 
 @Composable
-fun ClientListScreen(navController: NavController) {
+fun ClientListScreen(navController: NavController, viewModel: ClientListViewModel = viewModel()) {
+    val uiState by viewModel.uiState.collectAsState()
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("الكل") }
 
-    val filteredClients = mockClients.filter { client ->
+    val clientsList = if (uiState.clients.isNotEmpty()) uiState.clients else mockClients
+    val filteredClients = clientsList.filter { client ->
         val matchesSearch = client.name.contains(searchQuery) || client.goal.contains(searchQuery)
         val matchesFilter = when (selectedFilter) {
             "نشط" -> client.status == "نشط"
@@ -112,18 +110,41 @@ fun ClientListScreen(navController: NavController) {
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            if (filteredClients.isEmpty()) {
-                Text(
-                    text = "لا يوجد عملاء مطابقين للبحث",
-                    color = SpecialistTextSecondary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 32.dp)
-                )
-            } else {
-                filteredClients.forEach { client ->
-                    ClientCard(client = client, onClick = { navController.navigateToSpecialistClient(client.id) })
+            when {
+                uiState.isLoading -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 40.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = SpecialistPrimary)
+                    }
+                }
+                uiState.errorMessage != null -> {
+                    Text(
+                        text = "خطأ في التحميل: ${uiState.errorMessage}",
+                        color = Color.Red,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 32.dp)
+                    )
+                }
+                filteredClients.isEmpty() -> {
+                    Text(
+                        text = "لا يوجد عملاء مطابقين للبحث",
+                        color = SpecialistTextSecondary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 32.dp)
+                    )
+                }
+                else -> {
+                    filteredClients.forEach { client ->
+                        ClientCard(client = client, onClick = { navController.navigateToSpecialistClient(client.id) })
+                    }
                 }
             }
         }
