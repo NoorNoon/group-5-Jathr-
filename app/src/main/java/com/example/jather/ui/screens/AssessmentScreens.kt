@@ -33,34 +33,32 @@ import kotlinx.coroutines.launch
 /**
  * Normalizes numeric input strings by converting Arabic-Indic digits (٠-٩) to Western Arabic digits (0-9).
  */
+// Supports Arabic and English numeric input.
 fun normalizeNumericInput(input: String): String {
-    return input.trim()
-        .replace('٠', '0')
-        .replace('١', '1')
-        .replace('٢', '2')
-        .replace('٣', '3')
-        .replace('٤', '4')
-        .replace('٥', '5')
-        .replace('٦', '6')
-        .replace('٧', '7')
-        .replace('٨', '8')
-        .replace('٩', '9')
+    return input.trim().map { char ->
+        when (char) {
+            in '٠'..'٩' -> '0' + (char - '٠')
+            in '۰'..'۹' -> '0' + (char - '۰')
+            '٫', ',' -> '.'
+            else -> char
+        }
+    }.joinToString("")
 }
-
 /**
  * Shared state store for multi-step Nutrition Assessment to ensure data persistence across steps.
  */
 object AssessmentStateStore {
-    var age: String = ""
-    var gender: String = "أنثى"
-    var weightInput: String = ""
-    var heightInput: String = ""
-    var targetWeight: String = ""
-    var healthGoal: String = "إنقاص الوزن"
-    var chronicConditions: String = ""
-    var allergies: String = ""
-}
 
+    // Observable state for Compose input fields.
+    var age by mutableStateOf("")
+    var gender by mutableStateOf("أنثى")
+    var weightInput by mutableStateOf("")
+    var heightInput by mutableStateOf("")
+    var targetWeight by mutableStateOf("")
+    var healthGoal by mutableStateOf("إنقاص الوزن")
+    var chronicConditions by mutableStateOf("")
+    var allergies by mutableStateOf("")
+}
 /**
  * ViewModel for managing multi-step Nutrition Assessment data and atomic Room persistence.
  */
