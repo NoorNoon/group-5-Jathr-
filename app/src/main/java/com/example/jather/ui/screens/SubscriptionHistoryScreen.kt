@@ -7,23 +7,23 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import androidx.navigation.compose.currentBackStackEntryAsState
+import com.example.jather.data.DemoData
+import com.example.jather.data.SubscriptionRepository
+import com.example.jather.data.local.UserSubscriptionEntity
 import com.example.jather.navigation.Screen
 import com.example.jather.ui.components.JathrBottomBar
-import com.example.jather.ui.components.bottomNavItems
 
 // Local Color Palette (Matching PackagesScreen.kt)
 private val DarkPurple = Color(0xFF3B2A50)
@@ -46,48 +46,21 @@ data class SubscriptionRecord(
     val price: String,
     val status: String,
     val isActive: Boolean,
-    val invoiceNumber: String
+    val invoiceNumber: String,
 )
 
 @Composable
 fun SubscriptionHistoryScreen(navController: NavController) {
-    val subscriptions = remember {
-        listOf(
-            SubscriptionRecord(
-                id = "sub_1",
-                packageName = "الباقة المتقدمة - 3 شهور",
-                startDate = "2025/05/01",
-                endDate = "2025/08/01",
-                price = "300 ريال / شهرياً",
-                status = "نشط 🟢",
-                isActive = true,
-                invoiceNumber = "INV-2025-0501"
-            ),
-            SubscriptionRecord(
-                id = "sub_2",
-                packageName = "الباقة الأساسية",
-                startDate = "2025/04/01",
-                endDate = "2025/05/01",
-                price = "150 ريال / شهرياً",
-                status = "منتهي 🔴",
-                isActive = false,
-                invoiceNumber = "INV-2025-0401"
-            ),
-            SubscriptionRecord(
-                id = "sub_3",
-                packageName = "الباقة التجريبية الأسبوعية",
-                startDate = "2025/03/20",
-                endDate = "2025/03/27",
-                price = "50 ريال",
-                status = "منتهي 🔴",
-                isActive = false,
-                invoiceNumber = "INV-2025-0320"
-            )
-        )
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        SubscriptionRepository.init(context)
     }
 
-    val navBackStackEntry = navController.currentBackStackEntryAsState()
-    val currentRoute = navBackStackEntry.value?.destination?.route
+    val roomSubscriptions by SubscriptionRepository
+        .observeUserSubscriptions(DemoData.CURRENT_CLIENT_ID.toString())
+        .collectAsState(initial = emptyList())
+
+    val subscriptions = roomSubscriptions.map { it.toRecord() }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Scaffold(
@@ -192,6 +165,20 @@ fun SubscriptionHistoryScreen(navController: NavController) {
             }
         }
     }
+}
+
+private fun UserSubscriptionEntity.toRecord(): SubscriptionRecord {
+    val displayPrice = if ((price % 1.0) == 0.0) "${price.toInt()} ريال / شهرياً" else "$price ريال"
+    return SubscriptionRecord(
+        id = id,
+        packageName = packageName,
+        startDate = startDate,
+        endDate = endDate,
+        price = displayPrice,
+        status = status,
+        isActive = isActive,
+        invoiceNumber = invoiceNumber,
+    )
 }
 
 @Composable

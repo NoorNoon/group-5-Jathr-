@@ -13,16 +13,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import androidx.navigation.compose.currentBackStackEntryAsState
+import com.example.jather.data.PackageRepository
 import com.example.jather.navigation.Screen
 import com.example.jather.ui.components.JathrBottomBar
-import com.example.jather.ui.components.bottomNavItems
 
 // Local Color Palette (As specified in project prompt #3)
 private val DarkPurple = Color(0xFF3B2A50)
@@ -37,70 +37,23 @@ private val SuccessGreen = Color(0xFF2E7D4F)
 data class SubscriptionPackage(
     val id: String,
     val title: String,
-    val price: String,
+    val price: Double,
     val duration: String,
     val badge: String?,
     val isRecommended: Boolean,
     val description: String,
-    val features: List<String>
+    val features: List<String>,
 )
 
 @Composable
 fun PackagesScreen(navController: NavController) {
-    val packages = remember {
-        listOf(
-            SubscriptionPackage(
-                id = "basic",
-                title = "الباقة الأساسية",
-                price = "150",
-                duration = "شهرياً",
-                badge = "الأنسب للبداية",
-                isRecommended = false,
-                description = "مثالية للراغبين في البدء بتحسين نمط حياتهم الغذائي.",
-                features = listOf(
-                    "خطة غذائية أسبوعية مخصصة",
-                    "استشارة نصية واحدة شهرياً",
-                    "متابعة الوزن والقياسات عبر التطبيق"
-                )
-            ),
-            SubscriptionPackage(
-                id = "standard",
-                title = "الباقة المتقدمة",
-                price = "300",
-                duration = "شهرياً",
-                badge = "⭐ الأكثر طلباً",
-                isRecommended = true,
-                description = "الخيار الأفضل للحصول على متابعة مستمرة ونتائج أسرع.",
-                features = listOf(
-                    "خطة غذائية أسبوعية محدثة باستمرار",
-                    "استشارتان عبر الاتصال الصوتي أو الفيديو",
-                    "دعم وتواصل مباشر مع أخصائي التغذية",
-                    "تقارير تحليل التقدم الأسبوعي"
-                )
-            ),
-            SubscriptionPackage(
-                id = "premium",
-                title = "الباقة الشاملة",
-                price = "500",
-                duration = "شهرياً",
-                badge = "👑 متابعة مكثفة",
-                isRecommended = false,
-                description = "تغطية كاملة ومتابعة يومية مكثفة مع كبار الأخصائيين.",
-                features = listOf(
-                    "خطط غذائية مخصصة متكاملة مع الوصفات",
-                    "استشارات أسبوعية مباشرة غير محدودة",
-                    "تواصل مباشر على مدار الساعة",
-                    "تصميم برامج رياضية مرافقة للخطة",
-                    "مراجعة دقيقة للتحاليل والملفات الطبية"
-                )
-            )
-        )
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        PackageRepository.init(context)
     }
+    val packages by PackageRepository.packages.collectAsState()
 
     var selectedPackageId by remember { mutableStateOf("standard") }
-
-    val navBackStackEntry = navController.currentBackStackEntryAsState()
-    val currentRoute = navBackStackEntry.value?.destination?.route
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Scaffold(
@@ -178,7 +131,13 @@ fun PackagesScreen(navController: NavController) {
                 item {
                     Spacer(modifier = Modifier.height(4.dp))
                     Button(
-                        onClick = { navController.navigate(Screen.Payment.route) },
+                        onClick = {
+                            val selectedPkg = packages.find { it.id == selectedPackageId } ?: packages.firstOrNull()
+                            if (selectedPkg != null) {
+                                com.example.jather.data.BookingCheckoutStore.selectPackage(selectedPkg)
+                            }
+                            navController.navigate(Screen.Payment.route)
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp),
@@ -282,8 +241,9 @@ private fun PackageCard(
             Spacer(modifier = Modifier.height(8.dp))
 
             Row(verticalAlignment = Alignment.Bottom) {
+                val displayPrice = if ((pkg.price % 1.0) == 0.0) pkg.price.toInt().toString() else pkg.price.toString()
                 Text(
-                    text = pkg.price,
+                    text = displayPrice,
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
                     color = PrimaryPurple

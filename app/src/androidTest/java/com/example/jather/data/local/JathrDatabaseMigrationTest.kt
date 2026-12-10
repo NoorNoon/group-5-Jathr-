@@ -38,4 +38,84 @@ class JathrDatabaseMigrationTest {
             }
         }
     }
+
+    @Test
+    @Throws(IOException::class)
+    fun migrate6To7() {
+        helper.createDatabase(TEST_DB, 6).apply {
+            execSQL("""
+                INSERT INTO user_profile (uid, email, name, isSpecialist, createdAt)
+                VALUES ('u1', 'test@jather.com', 'سارة', 0, 1000)
+            """)
+            execSQL("""
+                INSERT INTO nutrition_plan (id, clientId, clientName, week, status, days, notes)
+                VALUES (1, 1, 'سارة', 1, 'PUBLISHED', 'SUN', 'ملاحظات')
+            """)
+            execSQL("""
+                INSERT INTO weekly_followup (
+                    followUpId, clientId, weekStartDate, weightKg, adherenceLevel,
+                    waterIntakeBand, energyLevel, difficulty, clientNotes, requestPlanChange,
+                    reviewStatus, submittedAt
+                ) VALUES (
+                    'f1', 'u1', '2025-01-01', 70.0, 'HIGH',
+                    '2L', 'HIGH', 'NONE', 'Notes', 0,
+                    'NEW', 10000
+                )
+            """)
+            close()
+        }
+
+        helper.runMigrationsAndValidate(
+            TEST_DB,
+            7,
+            true,
+            JathrDatabase.MIGRATION_6_7
+        ).use { migratedDb ->
+            migratedDb.query("SELECT * FROM user_profile WHERE uid = 'u1'").use { cursor ->
+                assertEquals(true, cursor.moveToFirst())
+                assertEquals("سارة", cursor.getString(cursor.getColumnIndexOrThrow("name")))
+            }
+            migratedDb.query("SELECT * FROM nutrition_plan WHERE id = 1").use { cursor ->
+                assertEquals(true, cursor.moveToFirst())
+                assertEquals("سارة", cursor.getString(cursor.getColumnIndexOrThrow("clientName")))
+            }
+            migratedDb.query("SELECT * FROM weekly_followup WHERE followUpId = 'f1'").use { cursor ->
+                assertEquals(true, cursor.moveToFirst())
+                assertEquals("u1", cursor.getString(cursor.getColumnIndexOrThrow("clientId")))
+            }
+            migratedDb.query("SELECT * FROM subscription_package").use { cursor ->
+                assertEquals(false, cursor.moveToFirst())
+            }
+        }
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun migrate7To8() {
+        helper.createDatabase(TEST_DB, 7).apply {
+            execSQL("""
+                INSERT INTO subscription_package (id, title, price, duration, badge, isRecommended, description, features)
+                VALUES ('p1', 'الباقة الأساسية', 150.0, 'شهرياً', 'بداية', 0, 'وصف', 'ميزة1||ميزة2')
+            """)
+            close()
+        }
+
+        helper.runMigrationsAndValidate(
+            TEST_DB,
+            8,
+            true,
+            JathrDatabase.MIGRATION_7_8
+        ).use { migratedDb ->
+            migratedDb.query("SELECT * FROM subscription_package WHERE id = 'p1'").use { cursor ->
+                assertEquals(true, cursor.moveToFirst())
+                assertEquals("الباقة الأساسية", cursor.getString(cursor.getColumnIndexOrThrow("title")))
+            }
+            migratedDb.query("SELECT * FROM appointment").use { cursor ->
+                assertEquals(false, cursor.moveToFirst())
+            }
+            migratedDb.query("SELECT * FROM user_subscription").use { cursor ->
+                assertEquals(false, cursor.moveToFirst())
+            }
+        }
+    }
 }
