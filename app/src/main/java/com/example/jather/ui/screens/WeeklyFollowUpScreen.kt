@@ -204,6 +204,7 @@ fun ClientFollowUpScreen(
                             OutlinedTextField(
                                 value = weight,
                                 onValueChange = followUpViewModel::onWeightChange,
+                                enabled = !state.isAlreadySubmitted,
                                 label = { Text("وزنك الحالي (كجم)") },
                                 placeholder = { Text("مثال: 70.2") },
                                 singleLine = true,
