@@ -8,19 +8,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.jather.navigation.Screen
 import com.example.jather.ui.components.JathrScaffold
 import com.example.jather.ui.theme.JathrPrimary
 import com.example.jather.ui.theme.JathrTextMain
 import com.example.jather.ui.theme.JathrTextSecondary
+import com.example.jather.ui.viewmodel.AuthViewModel
 
 @Composable
-fun LoginScreen(navController: NavController) {
+fun LoginScreen(
+    navController: NavController,
+    authViewModel: AuthViewModel = viewModel()
+) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    val uiState by authViewModel.uiState.collectAsStateWithLifecycle()
 
     JathrScaffold(
         title = "تسجيل الدخول",
@@ -37,8 +45,8 @@ fun LoginScreen(navController: NavController) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "تسجيل الدخول",
-                fontSize = 28.sp,
+                text = "تسجيل الدخول (محلي - Room)",
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
                 color = JathrTextMain
             )
@@ -51,7 +59,7 @@ fun LoginScreen(navController: NavController) {
                 color = JathrTextSecondary
             )
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             OutlinedTextField(
                 value = email,
@@ -72,6 +80,15 @@ fun LoginScreen(navController: NavController) {
                 singleLine = true
             )
 
+            if (uiState.error != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = uiState.error ?: "",
+                    color = MaterialTheme.colorScheme.error,
+                    fontSize = 14.sp
+                )
+            }
+
             Spacer(modifier = Modifier.height(8.dp))
 
             Row(
@@ -85,18 +102,26 @@ fun LoginScreen(navController: NavController) {
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            Button(
-                onClick = {
-                    navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.Start.route) { inclusive = true }
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = JathrPrimary)
-            ) {
-                Text(text = "دخول", fontSize = 16.sp, color = Color.White)
+            if (uiState.isLoading) {
+                CircularProgressIndicator(color = JathrPrimary)
+            } else {
+                Button(
+                    onClick = {
+                        authViewModel.signIn(email, password) { success, _ ->
+                            if (success) {
+                                navController.navigate(Screen.Home.route) {
+                                    popUpTo(Screen.Start.route) { inclusive = true }
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = JathrPrimary)
+                ) {
+                    Text(text = "دخول", fontSize = 16.sp, color = Color.White)
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -111,6 +136,7 @@ fun LoginScreen(navController: NavController) {
 @Composable
 fun ForgotPasswordScreen(navController: NavController) {
     var email by remember { mutableStateOf("") }
+    var submitted by remember { mutableStateOf(false) }
 
     JathrScaffold(
         title = "استعادة كلمة المرور",
@@ -126,7 +152,9 @@ fun ForgotPasswordScreen(navController: NavController) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("أدخل بريدك الإلكتروني لإستعادة كلمة المرور", fontSize = 16.sp, color = JathrTextMain)
+            Text("استعادة كلمة المرور (دون اتصال - Offline Mode)", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = JathrTextMain)
+            Spacer(modifier = Modifier.height(8.dp))
+            Text("ملاحظة: استعادة كلمة المرور عبر البريد الإلكتروني غير متوفرة في النمط المحلي (Room-only). يرجى التواصل مع الدعم الفني أو إعادة إنشاء الحساب.", fontSize = 14.sp, color = JathrTextSecondary, textAlign = TextAlign.Center)
             Spacer(modifier = Modifier.height(16.dp))
             OutlinedTextField(
                 value = email,
@@ -136,11 +164,15 @@ fun ForgotPasswordScreen(navController: NavController) {
             )
             Spacer(modifier = Modifier.height(24.dp))
             Button(
-                onClick = { navController.popBackStack() },
+                onClick = { submitted = true },
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = JathrPrimary)
             ) {
-                Text("إرسال تعليمات الاستعادة", color = Color.White)
+                Text("تحقق محلي", color = Color.White)
+            }
+            if (submitted) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text("الوضع المحلي لا يدعم الإرسال البريدي الآلي.", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
             }
         }
     }
