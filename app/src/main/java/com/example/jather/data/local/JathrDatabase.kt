@@ -14,9 +14,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         UserProfileEntity::class,
         AvailabilityEntity::class,
         UserDetailsEntity::class,
-        FollowUpEntity::class
+        FollowUpEntity::class,
+        SubscriptionPackageEntity::class,
+        AppointmentEntity::class,
+        UserSubscriptionEntity::class,
     ],
-    version = 6,
+    version = 8,
     exportSchema = false
 )
 abstract class JathrDatabase : RoomDatabase() {
@@ -25,8 +28,10 @@ abstract class JathrDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
     abstract fun availabilityDao(): AvailabilityDao
     abstract fun userDetailsDao(): UserDetailsDao
-
     abstract fun followUpDao(): FollowUpDao
+    abstract fun subscriptionPackageDao(): SubscriptionPackageDao
+    abstract fun appointmentDao(): AppointmentDao
+    abstract fun subscriptionDao(): SubscriptionDao
 
     companion object {
         @Volatile
@@ -151,13 +156,74 @@ abstract class JathrDatabase : RoomDatabase() {
         """)
             }
         }
+
+        // Adds subscription package table.
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `subscription_package` (
+                        `id` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `price` REAL NOT NULL,
+                        `duration` TEXT NOT NULL,
+                        `badge` TEXT,
+                        `isRecommended` INTEGER NOT NULL,
+                        `description` TEXT NOT NULL,
+                        `features` TEXT NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                """)
+            }
+        }
+
+        // Adds appointment and user_subscription tables.
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `appointment` (
+                        `id` TEXT NOT NULL,
+                        `referenceNumber` TEXT NOT NULL,
+                        `clientId` TEXT NOT NULL,
+                        `specialistId` TEXT NOT NULL,
+                        `specialistName` TEXT NOT NULL,
+                        `sessionType` TEXT NOT NULL,
+                        `appointmentDate` TEXT NOT NULL,
+                        `appointmentTime` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `price` REAL NOT NULL,
+                        `vat` REAL NOT NULL,
+                        `totalPrice` REAL NOT NULL,
+                        `paymentStatus` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                """)
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `user_subscription` (
+                        `id` TEXT NOT NULL,
+                        `clientId` TEXT NOT NULL,
+                        `packageId` TEXT NOT NULL,
+                        `packageName` TEXT NOT NULL,
+                        `startDate` TEXT NOT NULL,
+                        `endDate` TEXT NOT NULL,
+                        `price` REAL NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `isActive` INTEGER NOT NULL,
+                        `invoiceNumber` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                """)
+            }
+        }
+
         fun getInstance(context: Context): JathrDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     JathrDatabase::class.java,
                     "jathr.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_1_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_1_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                  .build().also { instance = it }
             }
         }

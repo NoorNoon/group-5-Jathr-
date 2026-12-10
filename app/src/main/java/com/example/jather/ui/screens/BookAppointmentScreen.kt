@@ -391,7 +391,20 @@ fun BookAppointmentScreen(navController: NavController) {
                         }
 
                         Button(
-                            onClick = { navController.navigate(Screen.Payment.route) },
+                            onClick = {
+                                val specName = specialists.find { it.id == selectedSpecialistId }?.name ?: DemoData.SPECIALIST_NAME
+                                val draft = com.example.jather.data.AppointmentDraft(
+                                    specialistId = selectedSpecialistId,
+                                    specialistName = specName,
+                                    sessionType = selectedType,
+                                    appointmentDate = selectedDate,
+                                    appointmentTime = selectedTimeSlot,
+                                    notes = notes,
+                                    price = 150.0,
+                                )
+                                com.example.jather.data.BookingCheckoutStore.selectAppointmentDraft(draft)
+                                navController.navigate(Screen.Payment.route)
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(52.dp),

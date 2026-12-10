@@ -17,11 +17,18 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import androidx.navigation.compose.currentBackStackEntryAsState
+import com.example.jather.data.AppointmentRepository
+import com.example.jather.data.BookingCheckoutStore
+import com.example.jather.data.CheckoutItem
 import com.example.jather.data.DemoData
+import com.example.jather.data.SubscriptionRepository
+import com.example.jather.data.local.AppointmentEntity
+import com.example.jather.data.local.UserSubscriptionEntity
 import com.example.jather.navigation.Screen
 import com.example.jather.ui.components.JathrBottomBar
-import com.example.jather.ui.components.bottomNavItems
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.launch
 
 // Local Color Palette (Matching PackagesScreen.kt)
 private val DarkPurple = Color(0xFF3B2A50)
@@ -43,8 +50,33 @@ fun PaymentScreen(navController: NavController) {
     var expiryDate by remember { mutableStateOf("08/27") }
     var cvv by remember { mutableStateOf("321") }
 
-    val navBackStackEntry = navController.currentBackStackEntryAsState()
-    val currentRoute = navBackStackEntry.value?.destination?.route
+    val checkoutItem by BookingCheckoutStore.currentCheckout.collectAsState()
+    val scope = rememberCoroutineScope()
+
+    val serviceName = when (val item = checkoutItem) {
+        is CheckoutItem.PackageCheckout -> "اشتراك - ${item.pkg.title}"
+        is CheckoutItem.AppointmentCheckout -> "استشارة (${item.draft.sessionType})"
+        null -> "استشارة تغذية علاجية"
+    }
+
+    val specialistName = when (val item = checkoutItem) {
+        is CheckoutItem.PackageCheckout -> "أخصائي جذر المعتمد"
+        is CheckoutItem.AppointmentCheckout -> item.draft.specialistName
+        null -> DemoData.SPECIALIST_NAME
+    }
+
+    val priceAmount = when (val item = checkoutItem) {
+        is CheckoutItem.PackageCheckout -> item.pkg.price
+        is CheckoutItem.AppointmentCheckout -> item.draft.price
+        null -> 150.0
+    }
+
+    val vatAmount = priceAmount * 0.15
+    val totalAmount = priceAmount + vatAmount
+
+    val priceText = if ((priceAmount % 1.0) == 0.0) "${priceAmount.toInt()}.00" else "%.2f".format(priceAmount)
+    val vatText = "%.2f".format(vatAmount)
+    val totalText = "%.2f".format(totalAmount)
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Scaffold(
@@ -136,7 +168,7 @@ fun PaymentScreen(navController: NavController) {
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text("الخدمة:", fontSize = 14.sp, color = SecondaryText)
-                                Text("استشارة تغذية علاجية", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MainText)
+                                Text(serviceName, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MainText)
                             }
 
                             Row(
@@ -144,15 +176,15 @@ fun PaymentScreen(navController: NavController) {
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text("الأخصائي:", fontSize = 14.sp, color = SecondaryText)
-                                Text("أ. سارة الشمري", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MainText)
+                                Text(specialistName, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MainText)
                             }
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("رسوم الاستشارة:", fontSize = 14.sp, color = SecondaryText)
-                                Text("150.00 ريال", fontSize = 14.sp, color = MainText)
+                                Text("رسوم الخدمة:", fontSize = 14.sp, color = SecondaryText)
+                                Text("$priceText ريال", fontSize = 14.sp, color = MainText)
                             }
 
                             Row(
@@ -160,7 +192,7 @@ fun PaymentScreen(navController: NavController) {
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text("ضريبة القيمة المضافة (15%):", fontSize = 14.sp, color = SecondaryText)
-                                Text("22.50 ريال", fontSize = 14.sp, color = MainText)
+                                Text("$vatText ريال", fontSize = 14.sp, color = MainText)
                             }
 
                             HorizontalDivider(color = BorderColor, modifier = Modifier.padding(vertical = 4.dp))
@@ -170,7 +202,7 @@ fun PaymentScreen(navController: NavController) {
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text("الإجمالي المستحق:", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MainText)
-                                Text("172.50 ريال سعودي", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = DarkPurple)
+                                Text("$totalText ريال سعودي", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = DarkPurple)
                             }
                         }
                     }
@@ -293,7 +325,102 @@ fun PaymentScreen(navController: NavController) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(
-                            onClick = { navController.navigate(Screen.BookingConfirmation.route) },
+                            onClick = {
+                                scope.launch {
+                                    val refNumber = "#JATHR-${(10000..99999).random()}"
+                                    val clientId = DemoData.CURRENT_CLIENT_ID.toString()
+
+                                    val now = LocalDate.now()
+                                    val dateFormatter = DateTimeFormatter.ofPattern("yyyy/MM/dd")
+                                    val startDateStr = now.format(dateFormatter)
+
+                                    when (val item = checkoutItem) {
+                                        is CheckoutItem.PackageCheckout -> {
+                                            val endDate = when {
+                                                item.pkg.id == "standard" || item.pkg.duration.contains("3") -> now.plusMonths(3)
+                                                item.pkg.duration.contains("أسبوع") -> now.plusWeeks(1)
+                                                else -> now.plusMonths(1)
+                                            }
+                                            val endDateStr = endDate.format(dateFormatter)
+                                            val invoiceNum = "INV-${now.year}-${(1000..9999).random()}"
+
+                                            val sub = UserSubscriptionEntity(
+                                                id = "sub_${System.currentTimeMillis()}",
+                                                clientId = clientId,
+                                                packageId = item.pkg.id,
+                                                packageName = item.pkg.title,
+                                                startDate = startDateStr,
+                                                endDate = endDateStr,
+                                                price = item.pkg.price,
+                                                status = "نشط 🟢",
+                                                isActive = true,
+                                                invoiceNumber = invoiceNum,
+                                            )
+                                            SubscriptionRepository.saveSubscription(sub)
+                                            BookingCheckoutStore.setConfirmedSubscription(sub)
+
+                                            val appDateStr = "${now.dayOfWeek.name}، ${now.dayOfMonth} ${now.month.name} ${now.year}"
+                                            val app = AppointmentEntity(
+                                                id = "app_${System.currentTimeMillis()}",
+                                                referenceNumber = refNumber,
+                                                clientId = clientId,
+                                                specialistId = "1",
+                                                specialistName = "أخصائي جذر المعتمد",
+                                                sessionType = "اشتراك: ${item.pkg.title}",
+                                                appointmentDate = appDateStr,
+                                                appointmentTime = "05:00 مساءً",
+                                                notes = item.pkg.description,
+                                                price = priceAmount,
+                                                vat = vatAmount,
+                                                totalPrice = totalAmount,
+                                                paymentStatus = "PAID",
+                                            )
+                                            AppointmentRepository.saveAppointment(app)
+                                            BookingCheckoutStore.setConfirmedAppointment(app)
+                                        }
+                                        is CheckoutItem.AppointmentCheckout -> {
+                                            val app = AppointmentEntity(
+                                                id = "app_${System.currentTimeMillis()}",
+                                                referenceNumber = refNumber,
+                                                clientId = clientId,
+                                                specialistId = item.draft.specialistId,
+                                                specialistName = item.draft.specialistName,
+                                                sessionType = item.draft.sessionType,
+                                                appointmentDate = item.draft.appointmentDate,
+                                                appointmentTime = item.draft.appointmentTime,
+                                                notes = item.draft.notes,
+                                                price = priceAmount,
+                                                vat = vatAmount,
+                                                totalPrice = totalAmount,
+                                                paymentStatus = "PAID",
+                                            )
+                                            AppointmentRepository.saveAppointment(app)
+                                            BookingCheckoutStore.setConfirmedAppointment(app)
+                                        }
+                                        null -> {
+                                            val appDateStr = "${now.dayOfWeek.name}، ${now.dayOfMonth} ${now.month.name} ${now.year}"
+                                            val app = AppointmentEntity(
+                                                id = "app_${System.currentTimeMillis()}",
+                                                referenceNumber = refNumber,
+                                                clientId = clientId,
+                                                specialistId = "1",
+                                                specialistName = DemoData.SPECIALIST_NAME,
+                                                sessionType = "استشارة تغذية علاجية",
+                                                appointmentDate = appDateStr,
+                                                appointmentTime = "05:00 مساءً",
+                                                notes = "",
+                                                price = priceAmount,
+                                                vat = vatAmount,
+                                                totalPrice = totalAmount,
+                                                paymentStatus = "PAID",
+                                            )
+                                            AppointmentRepository.saveAppointment(app)
+                                            BookingCheckoutStore.setConfirmedAppointment(app)
+                                        }
+                                    }
+                                    navController.navigate(Screen.BookingConfirmation.route)
+                                }
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(52.dp),
@@ -301,7 +428,7 @@ fun PaymentScreen(navController: NavController) {
                             shape = RoundedCornerShape(14.dp)
                         ) {
                             Text(
-                                text = "تأكيد وإتمام الدفع (172.50 ريال)",
+                                text = "تأكيد وإتمام الدفع ($totalText ريال)",
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White

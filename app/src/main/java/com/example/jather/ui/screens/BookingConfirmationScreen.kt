@@ -6,12 +6,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -19,11 +19,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import androidx.navigation.compose.currentBackStackEntryAsState
+import com.example.jather.data.AppointmentRepository
+import com.example.jather.data.BookingCheckoutStore
+import com.example.jather.data.DemoData
 import com.example.jather.navigation.Screen
 import com.example.jather.ui.components.JathrBottomBar
-import com.example.jather.ui.components.bottomNavItems
-import com.example.jather.data.DemoData
 
 // Local Color Palette (Matching PackagesScreen.kt)
 private val PrimaryPurple = Color(0xFF6B4E8C)
@@ -37,8 +37,23 @@ private val SuccessBg = Color(0xFFE3F2E8)
 
 @Composable
 fun BookingConfirmationScreen(navController: NavController) {
-    val navBackStackEntry = navController.currentBackStackEntryAsState()
-    val currentRoute = navBackStackEntry.value?.destination?.route
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        AppointmentRepository.init(context)
+    }
+
+    val storeAppointment by BookingCheckoutStore.lastConfirmedAppointment.collectAsState()
+    val roomAppointments by AppointmentRepository.observeAppointments(DemoData.CURRENT_CLIENT_ID.toString()).collectAsState(initial = emptyList())
+
+    val latestAppointment = storeAppointment ?: roomAppointments.firstOrNull()
+
+    val refNumber = latestAppointment?.referenceNumber ?: "#JATHR-88492"
+    val specialistName = latestAppointment?.specialistName ?: DemoData.SPECIALIST_NAME
+    val sessionType = latestAppointment?.sessionType ?: "استشارة فيديو مباشرة"
+    val appDate = latestAppointment?.appointmentDate ?: "الأحد، 15 يونيو 2025"
+    val appTime = latestAppointment?.appointmentTime ?: "05:00 مساءً"
+    val totalPaid = latestAppointment?.totalPrice ?: 172.50
+    val totalPaidText = "%.2f".format(totalPaid)
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Scaffold(
@@ -127,7 +142,7 @@ fun BookingConfirmationScreen(navController: NavController) {
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text("رقم الموعد المرجعي:", fontSize = 13.sp, color = SecondaryText)
-                                Text("#JATHR-88492", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = PrimaryPurple)
+                                Text(refNumber, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = PrimaryPurple)
                             }
 
                             HorizontalDivider(color = BorderColor)
@@ -137,7 +152,7 @@ fun BookingConfirmationScreen(navController: NavController) {
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text("الأخصائي:", fontSize = 13.sp, color = SecondaryText)
-                                Text(DemoData.SPECIALIST_NAME, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MainText)
+                                Text(specialistName, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MainText)
                             }
 
                             Row(
@@ -145,7 +160,7 @@ fun BookingConfirmationScreen(navController: NavController) {
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text("نوع الجلسة:", fontSize = 13.sp, color = SecondaryText)
-                                Text("استشارة فيديو مباشرة", fontSize = 14.sp, color = MainText)
+                                Text(sessionType, fontSize = 14.sp, color = MainText)
                             }
 
                             Row(
@@ -153,7 +168,7 @@ fun BookingConfirmationScreen(navController: NavController) {
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text("تاريخ الموعد:", fontSize = 13.sp, color = SecondaryText)
-                                Text("الأحد، 15 يونيو 2025", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MainText)
+                                Text(appDate, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MainText)
                             }
 
                             Row(
@@ -161,7 +176,7 @@ fun BookingConfirmationScreen(navController: NavController) {
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text("الوقت:", fontSize = 13.sp, color = SecondaryText)
-                                Text("05:00 مساءً", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MainText)
+                                Text(appTime, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MainText)
                             }
 
                             HorizontalDivider(color = BorderColor)
@@ -179,7 +194,7 @@ fun BookingConfirmationScreen(navController: NavController) {
                                         .padding(horizontal = 10.dp, vertical = 4.dp)
                                 ) {
                                     Text(
-                                        text = "مدفوع (172.5 ريال)",
+                                        text = "مدفوع ($totalPaidText ريال)",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = SuccessGreen
