@@ -18,14 +18,19 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SubscriptionPackageEntity::class,
         AppointmentEntity::class,
         UserSubscriptionEntity::class,
+        UserAccountEntity::class,
+        ClientProfileEntity::class,
+        SpecialistProfileEntity::class,
+        NotificationSettingEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 abstract class JathrDatabase : RoomDatabase() {
 
     abstract fun planDao(): PlanDao
     abstract fun userDao(): UserDao
+    abstract fun userAccountDao(): UserAccountDao
     abstract fun availabilityDao(): AvailabilityDao
     abstract fun userDetailsDao(): UserDetailsDao
     abstract fun followUpDao(): FollowUpDao
@@ -83,7 +88,6 @@ abstract class JathrDatabase : RoomDatabase() {
             }
         }
 
-        // Adds the specialist weekly availability table. Existing tables and rows are untouched.
         val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("""
@@ -101,7 +105,6 @@ abstract class JathrDatabase : RoomDatabase() {
             }
         }
 
-        // Adds the extra profile data table (phone, health data, professional data). Nothing else changes.
         val MIGRATION_4_5 = object : Migration(4, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("""
@@ -126,7 +129,6 @@ abstract class JathrDatabase : RoomDatabase() {
             }
         }
 
-        // Adds the weekly follow-up table without changing existing tables.
         val MIGRATION_5_6 = object : Migration(5, 6) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("""
@@ -148,7 +150,6 @@ abstract class JathrDatabase : RoomDatabase() {
                 PRIMARY KEY(`followUpId`)
             )
         """)
-
                 db.execSQL("""
             CREATE UNIQUE INDEX IF NOT EXISTS
             `index_weekly_followup_clientId_weekStartDate`
@@ -157,7 +158,6 @@ abstract class JathrDatabase : RoomDatabase() {
             }
         }
 
-        // Adds subscription package table.
         val MIGRATION_6_7 = object : Migration(6, 7) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("""
@@ -176,7 +176,6 @@ abstract class JathrDatabase : RoomDatabase() {
             }
         }
 
-        // Adds appointment and user_subscription tables.
         val MIGRATION_7_8 = object : Migration(7, 8) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("""
@@ -217,14 +216,78 @@ abstract class JathrDatabase : RoomDatabase() {
             }
         }
 
+        // Migration from 8 to 9: Adds official auth and profile tables matching the relational schema in PDF
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `user_account` (
+                        `user_id` TEXT NOT NULL,
+                        `email` TEXT NOT NULL,
+                        `full_name` TEXT NOT NULL,
+                        `phone` TEXT NOT NULL,
+                        `role` TEXT NOT NULL,
+                        `auth_uid` TEXT,
+                        `created_at` INTEGER NOT NULL,
+                        `password_hash` TEXT NOT NULL,
+                        `password_salt` TEXT NOT NULL,
+                        PRIMARY KEY(`user_id`)
+                    )
+                """)
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_user_account_email` ON `user_account` (`email`)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_user_account_auth_uid` ON `user_account` (`auth_uid`)")
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `client_profile` (
+                        `user_id` TEXT NOT NULL,
+                        `age_years` INTEGER NOT NULL,
+                        `gender` TEXT NOT NULL,
+                        `height_cm` REAL NOT NULL,
+                        `initial_weight_kg` REAL NOT NULL,
+                        `target_weight_kg` REAL NOT NULL,
+                        `health_goal` TEXT NOT NULL,
+                        `conditions_text` TEXT NOT NULL,
+                        `allergies` TEXT,
+                        PRIMARY KEY(`user_id`),
+                        FOREIGN KEY(`user_id`) REFERENCES `user_account`(`user_id`) ON DELETE RESTRICT
+                    )
+                """)
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `specialist_profile` (
+                        `user_id` TEXT NOT NULL,
+                        `license_number` TEXT NOT NULL,
+                        `experience_years` INTEGER NOT NULL,
+                        `specialty` TEXT NOT NULL,
+                        `session_fee` REAL NOT NULL,
+                        PRIMARY KEY(`user_id`),
+                        FOREIGN KEY(`user_id`) REFERENCES `user_account`(`user_id`) ON DELETE RESTRICT
+                    )
+                """)
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_specialist_profile_license_number` ON `specialist_profile` (`license_number`)")
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `notification_setting` (
+                        `user_id` TEXT NOT NULL,
+                        `in_app_enabled` INTEGER NOT NULL,
+                        `email_enabled` INTEGER NOT NULL,
+                        PRIMARY KEY(`user_id`),
+                        FOREIGN KEY(`user_id`) REFERENCES `user_account`(`user_id`) ON DELETE CASCADE
+                    )
+                """)
+            }
+        }
+
         fun getInstance(context: Context): JathrDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     JathrDatabase::class.java,
                     "jathr.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_1_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
-                 .build().also { instance = it }
+                ).addMigrations(
+                    MIGRATION_1_2, MIGRATION_2_3, MIGRATION_1_3,
+                    MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
+                    MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9
+                ).build().also { instance = it }
             }
         }
     }

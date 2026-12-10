@@ -1,21 +1,22 @@
-# Authentication & Onboarding Module
+# Authentication & Onboarding Module (Room Only)
 
-The authentication and onboarding module provides secure user authentication via Firebase Auth, persistent profile caching and data storage via Room Database (`jathr.db`), and backend role synchronization via Firestore.
+The authentication and onboarding module provides secure local user authentication using **Room Database** (`jathr.db`) and **PBKDF2WithHmacSHA256** password hashing.
 
 ## 1. Architecture & Components
 
 - **Screens**:
-  - `StartScreen.kt`: Entry point offering options to sign in or create a new account.
-  - `LoginScreen.kt`: Handles client and specialist sign-in, including error messaging, loading indicators, and an explicit **Demo Mode** button for course evaluation.
-  - `ForgotPasswordScreen`: Integrated inside `LoginScreen.kt`, triggers Firebase Auth password reset emails (`sendPasswordResetEmail`).
-  - `SignUpScreen.kt`: Handles new user registration (Client or Specialist) with validation and role selection.
+  - `StartScreen.kt`: Entry point offering options to sign in, sign up, or quick start assessment.
+  - `LoginScreen.kt`: Handles client and specialist sign-in with role verification, error messages, and an explicit **Demo Mode** button for course evaluation.
+  - `ForgotPasswordScreen`: Informs users about local offline password management in Room-only mode.
+  - `SignUpScreen.kt`: Handles new user registration (Client or Specialist) with full validation, role selection, license number, and profile details.
+  - `AssessmentStep1Screen`, `AssessmentStep2Screen`, `AssessmentStep3Screen`: Implements the 3-step nutrition assessment workflow collecting age, gender, height, initial/target weight, health goal, chronic conditions, and allergies, persisting them into Room transactions.
 - **ViewModel**:
-  - `AuthViewModel.kt`: Manages authentication state (`AuthState.Idle`, `Loading`, `Success`, `Error`, `ResetEmailSent`), communicates with `UserRepository`, and synchronizes `SessionRole`.
+  - `AuthViewModel.kt`: Manages authentication state (`AuthState.Idle`, `Loading`, `Success`, `Error`) and communicates with `UserRepository`.
+  - `AssessmentViewModel.kt`: Manages multi-step nutrition assessment state and saves data into `client_profile` and `user_details`.
 - **Repository**:
-  - `UserRepository.kt`: Coordinates Firebase Authentication, Firestore backend role retrieval, and Room local database caching (`UserProfileEntity`).
-- **Room Integration**:
-  - `UserDao.kt` & `UserProfileEntity`: Caches user profile metadata (`uid`, `email`, `name`, `isSpecialist`, `createdAt`) locally.
-  - `JathrDatabase.kt`: Version 3 database supporting non-destructive migration paths (`MIGRATION_1_2`, `MIGRATION_2_3`, `MIGRATION_1_3`) preserving Lara's nutrition plans and meals.
+  - `UserRepository.kt`: Coordinates local Room authentication, password hashing (`PasswordHasher`), and session management (`SessionManager`).
+- **Security**:
+  - Uses `PBKDF2WithHmacSHA256` with 65,536 iterations and a unique random 16-byte salt. Never stores plaintext passwords. Executes hashing off the main thread.
 
 ## 2. Navigation Flow
 
@@ -23,13 +24,6 @@ The authentication and onboarding module provides secure user authentication via
 StartScreen
  ├──> LoginScreen ──> (Success) ──> HomeScreen (Role-based: Client / Specialist)
  │     └──> ForgotPasswordScreen
- └──> SignUpScreen ──> (Success Client) ──> AssessmentStep1Screen
+ └──> SignUpScreen ──> (Success Client) ──> AssessmentStep1 -> Step2 -> Step3 ──> HomeScreen
        └──> (Success Specialist) ──> HomeScreen
 ```
-
-## 3. Security & Best Practices
-
-- **No Plaintext Passwords**: Passwords are handled exclusively by Firebase Authentication and are never stored or cached in Room.
-- **Stable UID Identifier**: Firebase Auth `uid` is used as the primary identifier across Firestore and Room.
-- **Role Verification**: User roles (`isSpecialist`) are retrieved from the trusted backend source (Firestore) rather than relying solely on client-side UI toggles.
-- **Explicit Demo Mode**: Course demo mode is explicitly separated from real authentication and restricted to development/evaluation builds.

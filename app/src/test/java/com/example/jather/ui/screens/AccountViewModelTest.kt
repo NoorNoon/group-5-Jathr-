@@ -13,7 +13,7 @@ class AccountViewModelTest {
 
     @Test
     fun ageBeforeBirthdayThisYear() {
-        assertEquals(28, ageFromBirthDate("1998/12/09", 2026, 12, 8))
+        assertEquals(27, ageFromBirthDate("1998/12/09", 2026, 12, 8))
     }
 
     @Test

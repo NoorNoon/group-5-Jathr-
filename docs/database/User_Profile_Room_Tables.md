@@ -1,40 +1,56 @@
-# User Profile – Room Tables
+# User Profile & Authentication – Room Tables
 
-User authentication profiles and metadata are stored locally with Room in `jathr.db` (`JathrDatabase`, version 3).
-Secure authentication is handled by **Firebase Authentication**. Room **never** stores passwords or password hashes; it only caches local profile metadata (`uid`, `name`, `email`, `isSpecialist`).
+User authentication accounts, profiles, preferences, and metadata are stored locally with Room in `jathr.db` (`JathrDatabase`, version 9).
+Secure authentication is handled locally using **PBKDF2WithHmacSHA256** password hashing with a unique random salt. Room stores user credentials (`password_hash`, `password_salt`), user details, and profile entities.
 
-## user_profile
+## 1. Entities
 
-Entity: `UserProfileEntity` (`data/local/UserEntities.kt`)
-
+### `user_account` (`UserAccountEntity`)
 | Column | Type | Key | Description |
 |---|---|---|---|
-| uid | String | PK | Firebase User unique identifier |
-| email | String | | User email address |
-| name | String | | Full user name |
-| isSpecialist | Boolean | | Role flag: true for specialist, false for client |
+| userId | String | PK | Unique UUID for user account |
+| email | String | Unique | User email address (Not Null) |
+| fullName | String | | Full user name |
+| phone | String | | Contact phone number |
+| role | String | | "CLIENT" or "SPECIALIST" |
+| authUid | String | Unique (Nullable) | Optional local auth identifier |
 | createdAt | Long | | Timestamp of account creation |
+| passwordHash | String | | PBKDF2WithHmacSHA256 password hash |
+| passwordSalt | String | | Unique random salt |
 
-## DAO
+### `client_profile` (`ClientProfileEntity`)
+| Column | Type | Key | Description |
+|---|---|---|---|
+| userId | String | PK, FK | References `user_account(userId)` (onDelete: RESTRICT) |
+| ageYears | Int | | Age in years (1-120) |
+| gender | String | | Gender |
+| heightCm | Double | | Height in cm (>0) |
+| initialWeightKg | Double | | Initial weight in kg (>0) |
+| targetWeightKg | Double | | Target weight in kg (>0) |
+| healthGoal | String | | Health goal |
+| conditionsText | String | | Chronic conditions |
+| allergies | String | | Allergies (Nullable) |
 
-`UserDao` (`data/local/UserDao.kt`)
+### `specialist_profile` (`SpecialistProfileEntity`)
+| Column | Type | Key | Description |
+|---|---|---|---|
+| userId | String | PK, FK | References `user_account(userId)` (onDelete: RESTRICT) |
+| licenseNumber | String | Unique | Professional license number |
+| experienceYears | Int | | Years of experience (>=0) |
+| specialty | String | | Medical/Nutritional specialty |
+| sessionFee | Double | | Session fee (>=0) |
 
-| Method | Purpose |
-|---|---|
-| `getUserByUid(uid)` | Retrieves user profile by Firebase UID |
-| `getUserByEmail(email)` | Retrieves user profile by email |
-| `insertUser(user)` | Inserts or replaces a user profile |
-| `observeUsers()` | Flow of all registered user profiles |
+### `notification_setting` (`NotificationSettingEntity`)
+| Column | Type | Key | Description |
+|---|---|---|---|
+| userId | String | PK, FK | References `user_account(userId)` (onDelete: CASCADE) |
+| inAppEnabled | Boolean | | In-app notification preference (default true) |
+| emailEnabled | Boolean | | Email notification preference (default true) |
 
-## Database Migrations
+## 2. DAO & Transactions
 
-- `MIGRATION_1_2`: Introduces initial `user_profile` table (v1 to v2).
-- `MIGRATION_2_3`: Updates `user_profile` to use `uid` as the Primary Key instead of email (v2 to v3).
-- `MIGRATION_1_3`: Direct upgrade path from v1 to v3.
-- All migrations are non-destructive and preserve Lara's `nutrition_plan` and `meal` tables.
+- `UserAccountDao`: Provides methods for user account insertion, retrieval by email/ID, client and specialist profile saving, and transactional registration (`registerClient`, `registerSpecialist`) wrapping account creation, profile insertion, and notification settings into a single atomic Room Transaction.
 
-## Architecture & Integration
+## 3. Database Migrations
 
-- Managed via `UserRepository` and `AuthViewModel`.
-- Integrated with `LoginScreen`, `SignUpScreen`, and `ForgotPasswordScreen`.
-- Room serves as local profile caching, while `FirebaseAuth` and Firestore handle secure authentication and backend role persistence.
+- Upgraded to Version 9 (`MIGRATION_8_9`), introducing `user_account`, `client_profile`, `specialist_profile`, and `notification_setting` tables with foreign keys and unique indices, while preserving all existing team tables (NutritionPlan, Meal, Availability, UserDetails, FollowUp, SubscriptionPackage, Appointment, UserSubscription).

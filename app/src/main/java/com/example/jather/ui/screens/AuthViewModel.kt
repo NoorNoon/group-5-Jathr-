@@ -26,14 +26,10 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     private val _authState = MutableStateFlow<AuthState>(AuthState.Idle)
     val authState: StateFlow<AuthState> = _authState.asStateFlow()
 
-    fun login(email: String, password: String) {
+    fun login(email: String, password: String, expectedIsSpecialist: Boolean) {
         val trimmedEmail = email.trim()
         if (trimmedEmail.isBlank() || password.isBlank()) {
             _authState.value = AuthState.Error("يرجى إدخال البريد الإلكتروني وكلمة المرور")
-            return
-        }
-        if (password.length < 6) {
-            _authState.value = AuthState.Error("كلمة المرور يجب أن تكون 6 أحرف على الأقل")
             return
         }
         _authState.value = AuthState.Loading
@@ -41,17 +37,19 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             val result = UserRepository.loginUser(trimmedEmail, password)
             if (result.isSuccess) {
                 val user = result.getOrNull()
-                val isSpec = user?.isSpecialist ?: false
-                SessionRole.isSpecialist = isSpec
+                val userIsSpec = user?.role == "SPECIALIST"
+                if (userIsSpec != expectedIsSpecialist) {
+                    _authState.value = AuthState.Error(
+                        if (expectedIsSpecialist) "هذا الحساب ليس حساب أخصائي مسجل" else "هذا الحساب حساب أخصائي، يرجى اختيار دور أخصائي للدخول"
+                    )
+                    return@launch
+                }
+                SessionRole.isSpecialist = userIsSpec
                 SessionRole.hasDemoData = false
-                _authState.value = AuthState.Success(isSpec, false)
+                _authState.value = AuthState.Success(userIsSpec, false)
             } else {
                 _authState.value = AuthState.Error(
-                    when {
-                        result.exceptionOrNull()?.message?.contains("no user record", true) == true -> "البريد الإلكتروني غير مسجل"
-                        result.exceptionOrNull()?.message?.contains("password", true) == true -> "كلمة المرور غير صحيحة"
-                        else -> "فشل تسجيل الدخول. تحقق من البريد الإلكتروني وكلمة المرور."
-                    }
+                    result.exceptionOrNull()?.message ?: "فشل تسجيل الدخول. تحقق من البريد الإلكتروني وكلمة المرور."
                 )
             }
         }
@@ -63,7 +61,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             val result = UserRepository.loginDemo(isSpecialist)
             if (result.isSuccess) {
                 val user = result.getOrNull()
-                val isSpec = user?.isSpecialist ?: isSpecialist
+                val isSpec = user?.role == "SPECIALIST"
                 SessionRole.isSpecialist = isSpec
                 SessionRole.hasDemoData = true
                 _authState.value = AuthState.Success(isSpec, true)
@@ -73,10 +71,11 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun signUp(name: String, email: String, password: String) {
+    fun signUpClient(name: String, email: String, phone: String, password: String) {
         val trimmedName = name.trim()
         val trimmedEmail = email.trim()
-        if (trimmedName.isBlank() || trimmedEmail.isBlank() || password.isBlank()) {
+        val trimmedPhone = phone.trim()
+        if (trimmedName.isBlank() || trimmedEmail.isBlank() || trimmedPhone.isBlank() || password.isBlank()) {
             _authState.value = AuthState.Error("يرجى تعبئة جميع الحقول المطلوبة")
             return
         }
@@ -86,19 +85,55 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         }
         _authState.value = AuthState.Loading
         viewModelScope.launch {
-            val result = UserRepository.registerUser(trimmedEmail, trimmedName, password)
+            val result = UserRepository.registerClient(trimmedEmail, trimmedName, trimmedPhone, password)
             if (result.isSuccess) {
-                val user = result.getOrNull()
-                val isSpec = user?.isSpecialist ?: false
-                SessionRole.isSpecialist = isSpec
+                SessionRole.isSpecialist = false
                 SessionRole.hasDemoData = false
-                _authState.value = AuthState.Success(isSpec, false)
+                _authState.value = AuthState.Success(false, false)
             } else {
                 _authState.value = AuthState.Error(
-                    when {
-                        result.exceptionOrNull()?.message?.contains("email-already-in-use", true) == true -> "البريد الإلكتروني مستخدم بالفعل"
-                        else -> result.exceptionOrNull()?.message ?: "حدث خطأ أثناء إنشاء الحساب"
-                    }
+                    result.exceptionOrNull()?.message ?: "حدث خطأ أثناء إنشاء الحساب"
+                )
+            }
+        }
+    }
+
+    fun signUpSpecialist(
+        name: String,
+        email: String,
+        phone: String,
+        password: String,
+        licenseNumber: String,
+        specialty: String,
+        sessionFee: Double,
+        experienceYears: Int
+    ) {
+        val trimmedName = name.trim()
+        val trimmedEmail = email.trim()
+        val trimmedPhone = phone.trim()
+        val trimmedLicense = licenseNumber.trim()
+        val trimmedSpecialty = specialty.trim()
+
+        if (trimmedName.isBlank() || trimmedEmail.isBlank() || trimmedPhone.isBlank() || password.isBlank() || trimmedLicense.isBlank() || trimmedSpecialty.isBlank()) {
+            _authState.value = AuthState.Error("يرجى تعبئة جميع الحقول المطلوبة للاختصاصي")
+            return
+        }
+        if (password.length < 6) {
+            _authState.value = AuthState.Error("كلمة المرور يجب أن تكون 6 أحرف على الأقل")
+            return
+        }
+        _authState.value = AuthState.Loading
+        viewModelScope.launch {
+            val result = UserRepository.registerSpecialist(
+                trimmedEmail, trimmedName, trimmedPhone, password, trimmedLicense, trimmedSpecialty, sessionFee, experienceYears
+            )
+            if (result.isSuccess) {
+                SessionRole.isSpecialist = true
+                SessionRole.hasDemoData = false
+                _authState.value = AuthState.Success(true, false)
+            } else {
+                _authState.value = AuthState.Error(
+                    result.exceptionOrNull()?.message ?: "حدث خطأ أثناء تسجيل الأخصائي"
                 )
             }
         }

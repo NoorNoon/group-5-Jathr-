@@ -53,7 +53,7 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation("androidx.navigation:navigation-compose:2.10.2")
 
-    // Firebase BoM & Dependencies (CSC 402 Firebase Guide)
+    // Firebase BoM & Dependencies (Shared)
     implementation(platform("com.google.firebase:firebase-bom:33.8.0"))
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")

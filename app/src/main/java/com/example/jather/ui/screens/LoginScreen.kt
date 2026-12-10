@@ -122,7 +122,7 @@ fun LoginScreen(navController: NavController, viewModel: AuthViewModel = viewMod
 
             Button(
                 onClick = {
-                    viewModel.login(email, password)
+                    viewModel.login(email, password, isSpecialist)
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -140,7 +140,6 @@ fun LoginScreen(navController: NavController, viewModel: AuthViewModel = viewMod
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Explicit Demo Mode Button for Course Evaluators
             OutlinedButton(
                 onClick = { viewModel.loginDemo(isSpecialist) },
                 modifier = Modifier
@@ -166,11 +165,18 @@ fun LoginScreen(navController: NavController, viewModel: AuthViewModel = viewMod
 fun ForgotPasswordScreen(navController: NavController, viewModel: AuthViewModel = viewModel()) {
     var email by remember { mutableStateOf("") }
     var showDialog by remember { mutableStateOf(false) }
+    var dialogMessage by remember { mutableStateOf("") }
     val authState by viewModel.authState.collectAsState()
 
     LaunchedEffect(authState) {
         when (authState) {
             is AuthState.ResetEmailSent -> {
+                dialogMessage = "تم إرسال تعليمات استعادة كلمة المرور."
+                showDialog = true
+                viewModel.resetState()
+            }
+            is AuthState.Error -> {
+                dialogMessage = (authState as AuthState.Error).message
                 showDialog = true
                 viewModel.resetState()
             }
@@ -209,15 +215,6 @@ fun ForgotPasswordScreen(navController: NavController, viewModel: AuthViewModel 
                 modifier = Modifier.fillMaxWidth()
             )
 
-            if (authState is AuthState.Error) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = (authState as AuthState.Error).message,
-                    color = MaterialTheme.colorScheme.error,
-                    fontSize = 13.sp
-                )
-            }
-
             Spacer(modifier = Modifier.height(24.dp))
             Button(
                 onClick = { viewModel.forgotPassword(email) },
@@ -238,8 +235,8 @@ fun ForgotPasswordScreen(navController: NavController, viewModel: AuthViewModel 
         if (showDialog) {
             AlertDialog(
                 onDismissRequest = { showDialog = false },
-                title = { Text("تم الإرسال") },
-                text = { Text("تم إرسال تعليمات استعادة كلمة المرور إلى بريدك الإلكتروني.") },
+                title = { Text("تنبيه استعادة كلمة المرور") },
+                text = { Text(dialogMessage) },
                 confirmButton = {
                     TextButton(onClick = {
                         showDialog = false

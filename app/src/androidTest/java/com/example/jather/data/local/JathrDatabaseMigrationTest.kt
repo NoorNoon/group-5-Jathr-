@@ -118,4 +118,31 @@ class JathrDatabaseMigrationTest {
             }
         }
     }
+
+    @Test
+    @Throws(IOException::class)
+    fun migrate8To9() {
+        helper.createDatabase(TEST_DB, 8).apply {
+            execSQL("""
+                INSERT INTO appointment (id, referenceNumber, clientId, specialistId, specialistName, sessionType, appointmentDate, appointmentTime, notes, price, vat, totalPrice, paymentStatus, createdAt)
+                VALUES ('a1', 'REF001', 'c1', 's1', 'د. أحمد', 'استشارة', '2025-01-10', '10:00', 'ملاحظات', 150.0, 22.5, 172.5, 'PAID', 1000)
+            """)
+            close()
+        }
+
+        helper.runMigrationsAndValidate(
+            TEST_DB,
+            9,
+            true,
+            JathrDatabase.MIGRATION_8_9
+        ).use { migratedDb ->
+            migratedDb.query("SELECT * FROM appointment WHERE id = 'a1'").use { cursor ->
+                assertEquals(true, cursor.moveToFirst())
+                assertEquals("REF001", cursor.getString(cursor.getColumnIndexOrThrow("referenceNumber")))
+            }
+            migratedDb.query("SELECT * FROM user_account").use { cursor ->
+                assertEquals(false, cursor.moveToFirst())
+            }
+        }
+    }
 }
