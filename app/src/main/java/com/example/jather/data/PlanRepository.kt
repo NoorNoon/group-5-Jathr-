@@ -3,6 +3,7 @@ package com.example.jather.data
 import android.content.Context
 import com.example.jather.data.local.JathrDatabase
 import com.example.jather.data.local.PlanDao
+import com.example.jather.data.local.UserAccountDao
 import com.example.jather.data.local.toDietPlan
 import com.example.jather.data.local.toEntity
 import com.example.jather.data.local.toMealEntities
@@ -36,13 +37,32 @@ fun findClientByName(name: String?, clients: List<Client>): Client? {
     return sameFirstName.singleOrNull()
 }
 
+fun accountClientId(userId: String): Int {
+    return 1000 + (userId.hashCode() and 0x3FFFFFFF)
+}
+
+fun clientForAccount(userId: String, name: String, demoClients: List<Client>): Client {
+    return findClientByName(name, demoClients) ?: Client(accountClientId(userId), name.trim())
+}
+
+fun mergeClients(demoClients: List<Client>, accounts: List<Pair<String, String>>): List<Client> {
+    val registered = accounts.map { (userId, name) -> clientForAccount(userId, name, demoClients) }
+    return (demoClients + registered).distinctBy { it.id }
+}
+
 object PlanRepository {
 
     const val CURRENT_CLIENT_ID = DemoData.CURRENT_CLIENT_ID
 
-    val clients = DemoData.clients.map { Client(it.id, it.name) }
+    private val demoClients = DemoData.clients.map { Client(it.id, it.name) }
+
+    private val _clients = MutableStateFlow(demoClients)
+    val clientsFlow: StateFlow<List<Client>> = _clients.asStateFlow()
+    val clients: List<Client>
+        get() = _clients.value
 
     private lateinit var dao: PlanDao
+    private lateinit var accountDao: UserAccountDao
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _plans = MutableStateFlow<List<DietPlan>>(emptyList())
@@ -55,7 +75,14 @@ object PlanRepository {
 
     fun init(context: Context) {
         if (::dao.isInitialized) return
-        dao = JathrDatabase.getInstance(context).planDao()
+        val database = JathrDatabase.getInstance(context)
+        dao = database.planDao()
+        accountDao = database.userAccountDao()
+        scope.launch {
+            accountDao.observeRegisteredClients().collect { accounts ->
+                _clients.value = mergeClients(demoClients, accounts.map { it.userId to it.fullName })
+            }
+        }
         scope.launch {
             if (dao.countPlans() == 0) {
                 samplePlans().forEach { savePlan(it) }
@@ -78,6 +105,12 @@ object PlanRepository {
 
     fun clientIdForName(name: String?): Int? {
         return findClientByName(name, clients)?.id
+    }
+
+    suspend fun clientIdForUser(userId: String): Int? {
+        if (!::accountDao.isInitialized) return null
+        val account = accountDao.getUserById(userId) ?: return null
+        return clientForAccount(account.userId, account.fullName, demoClients).id
     }
 
     fun latestPlanFor(clientId: Int, allPlans: List<DietPlan> = _plans.value): DietPlan? {
