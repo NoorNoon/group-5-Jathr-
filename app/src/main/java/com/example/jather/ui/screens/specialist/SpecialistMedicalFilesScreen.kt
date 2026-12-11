@@ -25,11 +25,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
 
 @Composable
-fun SpecialistMedicalFilesScreen(navController: NavController, clientId: Int = 1, viewModel: SpecialistMedicalFilesViewModel = viewModel()) {
+fun SpecialistMedicalFilesScreen(navController: NavController, clientId: String = "1", viewModel: SpecialistMedicalFilesViewModel = viewModel()) {
     val uiState by viewModel.uiState.collectAsState()
     var selectedFilter by remember { mutableStateOf("الكل") }
 
-    val filesList = if (uiState.files.isNotEmpty()) uiState.files else mockFiles
+    val filesList = uiState.files
     val filteredFiles = filesList.filter { file ->
         when (selectedFilter) {
             "نتائج التحليل" -> file.type == "تحليل"
@@ -104,12 +104,12 @@ fun SpecialistMedicalFilesScreen(navController: NavController, clientId: Int = 1
                 }
                 filteredFiles.isEmpty() -> {
                     Text(
-                        text = "لا توجد ملفات في هذا التصنيف",
+                        text = "لا توجد ملفات طبية مرفوعة",
                         color = SpecialistTextSecondary,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 32.dp)
+                            .padding(vertical = 40.dp)
                     )
                 }
                 else -> {
@@ -232,5 +232,5 @@ fun SpecialistFileCard(file: SpecialistFile, onViewClick: () -> Unit) {
 @Preview(showBackground = true)
 @Composable
 fun SpecialistMedicalFilesScreenPreview() {
-    SpecialistMedicalFilesScreen(rememberNavController(), 1)
+    SpecialistMedicalFilesScreen(rememberNavController(), "1")
 }

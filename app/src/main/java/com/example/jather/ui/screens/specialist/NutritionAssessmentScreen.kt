@@ -25,27 +25,26 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Check
 
 @Composable
-fun NutritionAssessmentScreen(navController: NavController, clientId: Int = 1) {
+fun NutritionAssessmentScreen(navController: NavController, clientId: String = "1") {
     val viewModel: NutritionAssessmentViewModel = viewModel { NutritionAssessmentViewModel(navController.context.applicationContext as android.app.Application, clientId) }
     val uiState by viewModel.uiState.collectAsState()
 
     var step by remember { mutableStateOf(1) }
-    var age by remember { mutableStateOf("٢٨") }
-    var height by remember { mutableStateOf("١٦٢") }
-    var weight by remember { mutableStateOf("٧١") }
-    var gender by remember { mutableStateOf("أنثى") }
-    var goal by remember { mutableStateOf("إنقاص الوزن") }
-    var conditions by remember { mutableStateOf(setOf("ضغط الدم", "حساسية اللاكتوز")) }
+    var age by remember { mutableStateOf("") }
+    var height by remember { mutableStateOf("") }
+    var weight by remember { mutableStateOf("") }
+    var gender by remember { mutableStateOf("") }
+    var goal by remember { mutableStateOf("") }
+    var conditions by remember { mutableStateOf(emptySet<String>()) }
 
     LaunchedEffect(uiState) {
         if (!uiState.isLoading) {
+            age = uiState.age
             height = uiState.height
             weight = uiState.weight
             gender = uiState.gender
             goal = uiState.goal
-            if (uiState.conditions.isNotEmpty()) {
-                conditions = uiState.conditions
-            }
+            conditions = uiState.conditions
         }
     }
 
@@ -93,7 +92,7 @@ fun NutritionAssessmentScreen(navController: NavController, clientId: Int = 1) {
                         Icon(Icons.Outlined.Person, contentDescription = null, tint = SpecialistPrimary, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(10.dp))
                         Text(
-                            "تقييم العميل: ${uiState.clientName.ifBlank { "سارة العزي" }}",
+                            "تقييم العميل: ${uiState.clientName.ifBlank { "العميل" }}",
                             color = SpecialistDarkPurple,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold
@@ -179,22 +178,38 @@ fun NutritionAssessmentScreen(navController: NavController, clientId: Int = 1) {
                     ) {
                         if (step > 1) {
                             Box(Modifier.weight(1f)) {
-                                SpecialistSecondaryButton(text = "السابق", onClick = { step-- })
+                                SpecialistSecondaryButton(
+                                    text = "السابق",
+                                    enabled = !uiState.isSaving,
+                                    onClick = { step-- }
+                                )
                             }
                         }
                         Box(Modifier.weight(1f)) {
                             SpecialistPrimaryButton(
-                                text = if (step < 3) "التالي" else "إنهاء",
+                                text = if (step < 3) "التالي" else (if (uiState.isSaving) "جاري الحفظ..." else "إنهاء"),
+                                enabled = !uiState.isSaving,
                                 onClick = {
                                     if (step < 3) {
                                         step++
                                     } else {
-                                        viewModel.saveAssessment(age, height, weight, gender, goal, conditions)
-                                        navController.popBackStack()
+                                        viewModel.saveAssessment(age, height, weight, gender, goal, conditions) {
+                                            navController.popBackStack()
+                                        }
                                     }
                                 }
                             )
                         }
+                    }
+
+                    if (uiState.errorMessage != null) {
+                        Text(
+                            text = uiState.errorMessage!!,
+                            color = Color.Red,
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }
@@ -257,5 +272,5 @@ private fun AssessmentChip(
 @Preview(showBackground = true)
 @Composable
 fun NutritionAssessmentScreenPreview() {
-    NutritionAssessmentScreen(rememberNavController(), 1)
+    NutritionAssessmentScreen(rememberNavController(), "1")
 }

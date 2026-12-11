@@ -32,8 +32,8 @@ fun MedicalAnalysisReviewScreen(navController: NavController, fileId: Int = 1) {
     val viewModel: MedicalAnalysisReviewViewModel = viewModel { MedicalAnalysisReviewViewModel(navController.context.applicationContext as android.app.Application, fileId) }
     val uiState by viewModel.uiState.collectAsState()
 
-    val file = uiState.file ?: mockFiles[0]
-    val client = uiState.client ?: mockClients[0]
+    val file = uiState.file
+    val client = uiState.client
 
     var reviewStatus by remember { mutableStateOf(uiState.reviewStatus) }
     var reviewNote by remember { mutableStateOf(uiState.reviewNote) }
@@ -47,228 +47,243 @@ fun MedicalAnalysisReviewScreen(navController: NavController, fileId: Int = 1) {
         onBack = { navController.popBackStack() },
         selectedBottomTab = 1
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Row(
+        if (file == null || client == null) {
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White)
-                    .border(1.dp, SpecialistBorder, RoundedCornerShape(16.dp))
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(vertical = 60.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .background(SpecialistLavender, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Person,
-                        contentDescription = client.name,
-                        tint = SpecialistPrimary,
-                        modifier = Modifier.size(27.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = client.name,
-                        color = SpecialistDarkPurple,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "${client.goal} · ٢٨ سنة",
-                        color = SpecialistTextSecondary,
-                        fontSize = 12.sp
-                    )
-                }
+                Text(
+                    text = "بيانات التحليل أو العميل غير متوفرة",
+                    color = SpecialistTextSecondary,
+                    textAlign = TextAlign.Center
+                )
             }
-
+        } else {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White)
-                    .border(1.dp, SpecialistBorder, RoundedCornerShape(16.dp))
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White)
+                        .border(1.dp, SpecialistBorder, RoundedCornerShape(16.dp))
+                        .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
-                            .background(SpecialistLavender, RoundedCornerShape(12.dp)),
+                            .size(48.dp)
+                            .background(SpecialistLavender, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Outlined.Description, contentDescription = null, tint = SpecialistPrimary, modifier = Modifier.size(22.dp))
+                        Icon(
+                            imageVector = Icons.Outlined.Person,
+                            contentDescription = client.name,
+                            tint = SpecialistPrimary,
+                            modifier = Modifier.size(27.dp)
+                        )
                     }
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = file.name,
+                            text = client.name,
                             color = SpecialistDarkPurple,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "${file.date} · ${file.size}",
+                            text = client.goal.ifBlank { "لا يوجد هدف محدد" },
                             color = SpecialistTextSecondary,
                             fontSize = 12.sp
                         )
                     }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White)
+                        .border(1.dp, SpecialistBorder, RoundedCornerShape(16.dp))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(SpecialistScreenBg)
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = file.type,
-                            color = SpecialistPrimary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-
-                    SpecialistSecondaryButton(
-                        text = "عرض الملف",
-                        onClick = { },
-                        modifier = Modifier.width(130.dp)
-                    )
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White)
-                    .border(1.dp, SpecialistBorder, RoundedCornerShape(16.dp))
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    text = "حالة المراجعة",
-                    color = SpecialistDarkPurple,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val statuses = listOf(
-                        Triple("بانتظار المراجعة", SpecialistAmberBg, SpecialistAmber),
-                        Triple("تمت المراجعة", SpecialistGreenBg, SpecialistGreen),
-                        Triple("يحتاج متابعة", Color(0xFFFFECE0), Color(0xFFD35400))
-                    )
-
-                    statuses.forEach { (statusText, bgCol, textCol) ->
-                        val isSelected = reviewStatus == statusText
                         Box(
                             modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (isSelected) bgCol else SpecialistScreenBg)
-                                .border(1.dp, if (isSelected) textCol else SpecialistBorder, RoundedCornerShape(12.dp))
-                                .clickable { reviewStatus = statusText }
-                                .padding(vertical = 10.dp, horizontal = 4.dp),
+                                .size(44.dp)
+                                .background(SpecialistLavender, RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center
                         ) {
+                            Icon(Icons.Outlined.Description, contentDescription = null, tint = SpecialistPrimary, modifier = Modifier.size(22.dp))
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = statusText,
-                                color = if (isSelected) textCol else SpecialistTextSecondary,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center,
-                                maxLines = 1
+                                text = file.name,
+                                color = SpecialistDarkPurple,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "${file.date} · ${file.size}",
+                                color = SpecialistTextSecondary,
+                                fontSize = 12.sp
                             )
                         }
                     }
-                }
-            }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White)
-                    .border(1.dp, SpecialistBorder, RoundedCornerShape(16.dp))
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = "ملاحظة الأخصائي للعميلة",
-                    color = SpecialistDarkPurple,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                OutlinedTextField(
-                    value = reviewNote,
-                    onValueChange = { reviewNote = it },
-                    placeholder = { Text("اكتبي ملاحظتك للعميلة", color = SpecialistTextSecondary, fontSize = 13.sp) },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = SpecialistPrimary,
-                        unfocusedBorderColor = SpecialistBorder
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(120.dp)
-                )
-            }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(SpecialistScreenBg)
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = file.type,
+                                color = SpecialistPrimary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
 
-            Text(
-                text = "يطلع على ملفاتك أخصائيك المعتمد فقط",
-                color = SpecialistTextSecondary,
-                fontSize = 12.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            SpecialistPrimaryButton(
-                text = "تسجيل المراجعة",
-                onClick = {
-                    viewModel.updateStatus(reviewStatus)
-                    viewModel.updateNote(reviewNote)
-                    viewModel.saveReview()
-                    showSuccessMessage = true
-                    scope.launch {
-                        delay(1200L)
-                        navController.popBackStack()
+                        SpecialistSecondaryButton(
+                            text = "عرض الملف",
+                            onClick = { },
+                            modifier = Modifier.width(130.dp)
+                        )
                     }
                 }
-            )
 
-            if (showSuccessMessage || uiState.isSaved) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White)
+                        .border(1.dp, SpecialistBorder, RoundedCornerShape(16.dp))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "حالة المراجعة",
+                        color = SpecialistDarkPurple,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val statuses = listOf(
+                            Triple("بانتظار المراجعة", SpecialistAmberBg, SpecialistAmber),
+                            Triple("تمت المراجعة", SpecialistGreenBg, SpecialistGreen),
+                            Triple("يحتاج متابعة", Color(0xFFFFECE0), Color(0xFFD35400))
+                        )
+
+                        statuses.forEach { (statusText, bgCol, textCol) ->
+                            val isSelected = reviewStatus == statusText
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (isSelected) bgCol else SpecialistScreenBg)
+                                    .border(1.dp, if (isSelected) textCol else SpecialistBorder, RoundedCornerShape(12.dp))
+                                    .clickable { reviewStatus = statusText }
+                                    .padding(vertical = 10.dp, horizontal = 4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = statusText,
+                                    color = if (isSelected) textCol else SpecialistTextSecondary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White)
+                        .border(1.dp, SpecialistBorder, RoundedCornerShape(16.dp))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "ملاحظة الأخصائي للعميلة",
+                        color = SpecialistDarkPurple,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    OutlinedTextField(
+                        value = reviewNote,
+                        onValueChange = { reviewNote = it },
+                        placeholder = { Text("اكتبي ملاحظتك للعميلة", color = SpecialistTextSecondary, fontSize = 13.sp) },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = SpecialistPrimary,
+                            unfocusedBorderColor = SpecialistBorder
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(120.dp)
+                    )
+                }
+
                 Text(
-                    text = "تم تسجيل المراجعة",
-                    color = SpecialistGreen,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
+                    text = "يطلع على ملفاتك أخصائيك المعتمد فقط",
+                    color = SpecialistTextSecondary,
+                    fontSize = 12.sp,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                SpecialistPrimaryButton(
+                    text = "تسجيل المراجعة",
+                    onClick = {
+                        viewModel.updateStatus(reviewStatus)
+                        viewModel.updateNote(reviewNote)
+                        viewModel.saveReview()
+                        showSuccessMessage = true
+                        scope.launch {
+                            delay(1200L)
+                            navController.popBackStack()
+                        }
+                    }
+                )
+
+                if (showSuccessMessage || uiState.isSaved) {
+                    Text(
+                        text = "تم تسجيل المراجعة",
+                        color = SpecialistGreen,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
     }

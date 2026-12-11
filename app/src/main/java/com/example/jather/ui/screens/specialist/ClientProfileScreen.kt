@@ -1,5 +1,6 @@
 package com.example.jather.ui.screens.specialist
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -20,8 +22,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
-import com.example.jather.navigation.Screen
-import com.example.jather.navigation.navigateToPlanEditor
+import com.example.jather.navigation.SessionRole
 import com.example.jather.navigation.navigateToSpecialistAnalysisReview
 import com.example.jather.navigation.navigateToSpecialistAssessment
 import com.example.jather.navigation.navigateToSpecialistFiles
@@ -31,28 +32,21 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Person
 
 @Composable
-fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
-    val viewModel: ClientProfileViewModel = viewModel { ClientProfileViewModel(navController.context.applicationContext as android.app.Application, clientId) }
+fun ClientProfileScreen(navController: NavController, clientId: String = "1") {
+    val context = LocalContext.current
+    val viewModel: ClientProfileViewModel = viewModel { ClientProfileViewModel(context.applicationContext as android.app.Application, clientId) }
     val uiState by viewModel.uiState.collectAsState()
 
     var selectedTab by remember { mutableStateOf("الملخص") }
     var noteText by remember { mutableStateOf("") }
-    var snackbarMessage by remember { mutableStateOf<String?>(null) }
 
     val tabs = listOf("الملخص", "الصحة", "الملفات", "المتابعات")
-    val client = uiState.client ?: mockClients.find { it.id == clientId } ?: mockClients[0]
-
-    // Sync noteText with saved note once loaded
-    LaunchedEffect(uiState.specialistNote) {
-        if (uiState.specialistNote.isNotBlank() && noteText.isBlank()) {
-            noteText = uiState.specialistNote
-        }
-    }
+    val clientName = uiState.clientName.ifBlank { "العميل" }
 
     JathrScrollScreen(
         navController = navController,
-        title = client.name,
-        subtitle = "${client.goal} · ٢٨ سنة",
+        title = clientName,
+        subtitle = uiState.details?.goal.orEmpty().ifBlank { "الملف الشخصي" },
         onBack = { navController.popBackStack() },
         selectedBottomTab = 1
     ) {
@@ -101,7 +95,7 @@ fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Person,
-                                contentDescription = client.name,
+                                contentDescription = clientName,
                                 tint = SpecialistPrimary,
                                 modifier = Modifier.size(36.dp)
                             )
@@ -109,14 +103,14 @@ fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
                         Spacer(modifier = Modifier.width(16.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = client.name,
+                                text = clientName,
                                 color = SpecialistDarkPurple,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "${client.goal} · ٢٨ سنة",
+                                text = uiState.details?.goal.orEmpty().ifBlank { "لا يوجد هدف محدد" },
                                 color = SpecialistTextSecondary,
                                 fontSize = 13.sp
                             )
@@ -157,9 +151,9 @@ fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    StatCard(title = "الوزن الحالي", value = "${uiState.details?.weightKg?.ifBlank { "٧٠٫٢" } ?: "٧٠٫٢"} كجم", modifier = Modifier.weight(1f))
-                                    StatCard(title = "الفرق منذ البداية", value = "−٣٫٨", modifier = Modifier.weight(1f))
-                                    StatCard(title = "الالتزام", value = "٩٠٪", modifier = Modifier.weight(1f))
+                                    StatCard(title = "الوزن الحالي", value = uiState.details?.weightKg.orEmpty().ifBlank { "غير متوفر" }, modifier = Modifier.weight(1f))
+                                    StatCard(title = "الفرق منذ البداية", value = "—", modifier = Modifier.weight(1f))
+                                    StatCard(title = "الالتزام", value = "—", modifier = Modifier.weight(1f))
                                 }
                             }
                         }
@@ -180,14 +174,14 @@ fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "الهدف: ${uiState.details?.goal?.ifBlank { client.goal } ?: client.goal}\nالحساسيات: ${uiState.details?.allergies?.ifBlank { "حساسية اللاكتوز" } ?: "حساسية اللاكتوز"}",
+                                    text = "الهدف: ${uiState.details?.goal.orEmpty().ifBlank { "غير متوفر" }}\nالحساسيات: ${uiState.details?.allergies.orEmpty().ifBlank { "لا توجد" }}",
                                     color = SpecialistTextSecondary,
                                     fontSize = 13.sp
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 SpecialistSecondaryButton(
                                     text = "عرض التقييم الغذائي",
-                                    onClick = { navController.navigateToSpecialistAssessment(client.id) }
+                                    onClick = { navController.navigateToSpecialistAssessment(clientId) }
                                 )
                             }
                         }
@@ -213,7 +207,7 @@ fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
                                 FileRow(fileName = "وصفة طبية.jpg", type = "وصفة", onViewClick = { navController.navigateToSpecialistAnalysisReview(3) })
 
                                 TextButton(
-                                    onClick = { navController.navigateToSpecialistFiles(client.id) },
+                                    onClick = { navController.navigateToSpecialistFiles(clientId) },
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(text = "عرض كل الملفات", color = SpecialistPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -238,7 +232,10 @@ fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
                                 )
                                 OutlinedTextField(
                                     value = noteText,
-                                    onValueChange = { noteText = it },
+                                    onValueChange = {
+                                        noteText = it
+                                        viewModel.clearNoteMessages()
+                                    },
                                     placeholder = { Text("اكتب ملاحظة أو توصية للعميلة", color = SpecialistTextSecondary, fontSize = 13.sp) },
                                     shape = RoundedCornerShape(12.dp),
                                     colors = OutlinedTextFieldDefaults.colors(
@@ -250,20 +247,73 @@ fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
                                         .height(110.dp)
                                 )
                                 SpecialistSecondaryButton(
-                                    text = "إرسال الملاحظة",
+                                    text = if (uiState.isSavingNote) "جاري الحفظ..." else "إرسال الملاحظة",
+                                    enabled = !uiState.isSavingNote,
                                     onClick = {
-                                        viewModel.saveSpecialistNote(noteText)
-                                        snackbarMessage = "تم إرسال وحفظ الملاحظة بنجاح"
+                                        viewModel.saveSpecialistNote(noteText) {
+                                            noteText = ""
+                                        }
                                     }
                                 )
-                                if (snackbarMessage != null) {
+                                if (uiState.noteError != null) {
                                     Text(
-                                        text = snackbarMessage!!,
+                                        text = uiState.noteError!!,
+                                        color = Color.Red,
+                                        fontSize = 12.sp,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                                if (uiState.noteSuccess != null) {
+                                    Text(
+                                        text = uiState.noteSuccess!!,
                                         color = SpecialistGreen,
                                         fontSize = 12.sp,
                                         textAlign = TextAlign.Center,
                                         modifier = Modifier.fillMaxWidth()
                                     )
+                                }
+
+                                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = SpecialistBorder)
+
+                                Text(
+                                    text = "الملاحظات السابقة (${uiState.notes.size})",
+                                    color = SpecialistDarkPurple,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+
+                                if (uiState.notes.isEmpty()) {
+                                    Text(
+                                        text = "لا توجد ملاحظات محفوظة سابقة",
+                                        color = SpecialistTextSecondary,
+                                        fontSize = 12.sp,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                                    )
+                                } else {
+                                    uiState.notes.forEach { note ->
+                                        val dateStr = java.text.SimpleDateFormat("yyyy/MM/dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(note.createdAt))
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(SpecialistScreenBg)
+                                                .padding(12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Text(
+                                                text = note.note,
+                                                color = SpecialistTextMain,
+                                                fontSize = 13.sp
+                                            )
+                                            Text(
+                                                text = dateStr,
+                                                color = SpecialistTextSecondary,
+                                                fontSize = 10.sp
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -286,12 +336,12 @@ fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "الخطة الحالية",
+                                text = "الخطة الغذائية",
                                 color = SpecialistTextSecondary,
                                 fontSize = 13.sp
                             )
                             Text(
-                                text = "الأسبوع ${client.week}",
+                                text = "إدارة خطط العملاء",
                                 color = SpecialistDarkPurple,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold
@@ -300,7 +350,14 @@ fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
 
                         SpecialistPrimaryButton(
                             text = "تعديل الخطة الغذائية",
-                            onClick = { navController.navigateToPlanEditor(client.id) }
+                            onClick = {
+                                val numericId = clientId.toIntOrNull()
+                                if (SessionRole.hasDemoData && numericId != null && numericId in 1..6) {
+                                    navController.navigate("plan_editor/$numericId")
+                                } else {
+                                    Toast.makeText(context, "إدارة الخطط غير متوفرة لهذا العميل الحقيقي حالياً", Toast.LENGTH_SHORT).show()
+                                }
+                            }
                         )
                     }
                 }
@@ -358,5 +415,5 @@ fun FileRow(fileName: String, type: String, onViewClick: () -> Unit) {
 @Preview(showBackground = true)
 @Composable
 fun ClientProfileScreenPreview() {
-    ClientProfileScreen(rememberNavController(), 1)
+    ClientProfileScreen(rememberNavController(), "1")
 }

@@ -16,15 +16,15 @@ fun NavController.navigateToSpecialistClients() {
     navigate("specialist_clients")
 }
 
-fun NavController.navigateToSpecialistClient(clientId: Int) {
+fun NavController.navigateToSpecialistClient(clientId: String) {
     navigate("specialist_client/$clientId")
 }
 
-fun NavController.navigateToSpecialistAssessment(clientId: Int) {
+fun NavController.navigateToSpecialistAssessment(clientId: String) {
     navigate("specialist_assessment/$clientId")
 }
 
-fun NavController.navigateToSpecialistFiles(clientId: Int) {
+fun NavController.navigateToSpecialistFiles(clientId: String) {
     navigate("specialist_files/$clientId")
 }
 
@@ -40,25 +40,25 @@ fun NavGraphBuilder.specialistGraph(navController: NavController) {
 
     composable(
         route = "specialist_client/{clientId}",
-        arguments = listOf(navArgument("clientId") { type = NavType.IntType })
+        arguments = listOf(navArgument("clientId") { type = NavType.StringType })
     ) { backStackEntry ->
-        val clientId = backStackEntry.arguments?.getInt("clientId") ?: 1
+        val clientId = backStackEntry.arguments?.getString("clientId") ?: ""
         ClientProfileScreen(navController, clientId)
     }
 
     composable(
         route = "specialist_assessment/{clientId}",
-        arguments = listOf(navArgument("clientId") { type = NavType.IntType })
+        arguments = listOf(navArgument("clientId") { type = NavType.StringType })
     ) { backStackEntry ->
-        val clientId = backStackEntry.arguments?.getInt("clientId") ?: 1
+        val clientId = backStackEntry.arguments?.getString("clientId") ?: ""
         NutritionAssessmentScreen(navController, clientId)
     }
 
     composable(
         route = "specialist_files/{clientId}",
-        arguments = listOf(navArgument("clientId") { type = NavType.IntType })
+        arguments = listOf(navArgument("clientId") { type = NavType.StringType })
     ) { backStackEntry ->
-        val clientId = backStackEntry.arguments?.getInt("clientId") ?: 1
+        val clientId = backStackEntry.arguments?.getString("clientId") ?: ""
         SpecialistMedicalFilesScreen(navController, clientId)
     }
 

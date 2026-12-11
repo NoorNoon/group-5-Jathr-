@@ -18,8 +18,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SubscriptionPackageEntity::class,
         AppointmentEntity::class,
         UserSubscriptionEntity::class,
+        SpecialistNoteEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 abstract class JathrDatabase : RoomDatabase() {
@@ -32,6 +33,7 @@ abstract class JathrDatabase : RoomDatabase() {
     abstract fun subscriptionPackageDao(): SubscriptionPackageDao
     abstract fun appointmentDao(): AppointmentDao
     abstract fun subscriptionDao(): SubscriptionDao
+    abstract fun specialistNoteDao(): SpecialistNoteDao
 
     companion object {
         @Volatile
@@ -217,13 +219,29 @@ abstract class JathrDatabase : RoomDatabase() {
             }
         }
 
+        // Adds specialist note table.
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `specialist_note` (
+                        `id` TEXT NOT NULL,
+                        `clientUid` TEXT NOT NULL,
+                        `note` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                """)
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_specialist_note_clientUid` ON `specialist_note` (`clientUid`)")
+            }
+        }
+
         fun getInstance(context: Context): JathrDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     JathrDatabase::class.java,
                     "jathr.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_1_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_1_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                  .build().also { instance = it }
             }
         }

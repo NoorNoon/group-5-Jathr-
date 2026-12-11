@@ -20,23 +20,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
-import com.example.jather.data.DemoData
 import com.example.jather.navigation.navigateToSpecialistClient
 import com.example.jather.ui.components.specialist.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Person
-
-data class SpecialistClient(
-    val id: Int,
-    val name: String,
-    val goal: String,
-    val week: Int,
-    val status: String
-)
-
-val mockClients = DemoData.clients.map {
-    SpecialistClient(it.id, it.name, it.goal, it.week, it.status)
-}
 
 @Composable
 fun ClientListScreen(navController: NavController, viewModel: ClientListViewModel = viewModel()) {
@@ -44,8 +31,7 @@ fun ClientListScreen(navController: NavController, viewModel: ClientListViewMode
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("الكل") }
 
-    val clientsList = if (uiState.clients.isNotEmpty()) uiState.clients else mockClients
-    val filteredClients = clientsList.filter { client ->
+    val filteredClients = uiState.clients.filter { client ->
         val matchesSearch = client.name.contains(searchQuery) || client.goal.contains(searchQuery)
         val matchesFilter = when (selectedFilter) {
             "نشط" -> client.status == "نشط"
@@ -58,7 +44,7 @@ fun ClientListScreen(navController: NavController, viewModel: ClientListViewMode
     JathrScrollScreen(
         navController = navController,
         title = "العملاء",
-        subtitle = "١٢ عميل تتابع حالاتهم",
+        subtitle = "قائمة العملاء المتابعين",
         onBack = { navController.popBackStack() },
         selectedBottomTab = 1
     ) {
@@ -133,12 +119,12 @@ fun ClientListScreen(navController: NavController, viewModel: ClientListViewMode
                 }
                 filteredClients.isEmpty() -> {
                     Text(
-                        text = "لا يوجد عملاء مطابقين للبحث",
+                        text = "لا توجد عملاء مسجلين حالياً",
                         color = SpecialistTextSecondary,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 32.dp)
+                            .padding(vertical = 40.dp)
                     )
                 }
                 else -> {
@@ -187,14 +173,14 @@ fun ClientCard(client: SpecialistClient, onClick: () -> Unit) {
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = client.name,
+                text = client.name.ifBlank { "عميل بدون اسم" },
                 color = SpecialistDarkPurple,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "${client.goal} · الأسبوع ${client.week}",
+                text = client.goal.ifBlank { "لا يوجد هدف محدد" },
                 color = SpecialistTextSecondary,
                 fontSize = 12.sp
             )
