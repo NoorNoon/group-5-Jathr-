@@ -174,8 +174,8 @@ fun NutritionAssessmentScreen(navController: NavController, clientId: String) {
                                 return@finish
                             }
                             val years = normalizeNumericInput(age).toIntOrNull()
-                            val cm = height.normalizedNumber().toDoubleOrNull()
-                            val kg = weight.normalizedNumber().toDoubleOrNull()
+                            val cm = normalizeNumericInput(height).toDoubleOrNull()
+                            val kg = normalizeNumericInput(weight).toDoubleOrNull()
                             if (years == null || years !in 1..120 || cm == null || !cm.isFinite() || cm <= 0 ||
                                 kg == null || !kg.isFinite() || kg <= 0 || gender.isBlank() || goal.isBlank()
                             ) {
@@ -277,6 +277,3 @@ private fun AssessmentChip(
 fun NutritionAssessmentScreenPreview() {
     NutritionAssessmentScreen(rememberNavController(), "preview")
 }
-private fun String.normalizedNumber(): String = normalizeNumericInput(this)
-    .replace('٫', '.')
-    .replace(',', '.')
