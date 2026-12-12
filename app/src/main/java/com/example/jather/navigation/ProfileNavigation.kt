@@ -77,7 +77,14 @@ private fun SharedHomeRoute(
             onBookAppointmentClick = { navController.navigateToBookAppointment() },
             onFilesClick = { navController.navigateToMedicalFiles() },
             onFollowUpClick = { navController.navigateToWeeklyFollowUp() },
-            onViewScheduleClick = {}, // TODO: logic - I will write it
+            onViewScheduleClick = {
+                // Same behaviour as the Schedule tab in the bottom bar.
+                navController.navigate(Screen.Appointments.route) {
+                    popUpTo(Screen.Home.route) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            },
             onViewAllFollowUpsClick = { navController.navigateToWeeklyFollowUp() },
             onAppointmentClick = {}, // TODO: logic - I will write it
             onFollowUpItemClick = {}, // TODO: logic - I will write it

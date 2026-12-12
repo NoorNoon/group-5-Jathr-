@@ -329,6 +329,8 @@ fun EditProfileScreen(
                         onValueChange = onEmailChange,
                         labelRes = R.string.email_label,
                         icon = IconEmailMail,
+                        readOnly = true,
+                        hintRes = R.string.email_cannot_change,
                     )
                 }
                 item {
@@ -493,6 +495,8 @@ fun EditProfileScreen(
                         onValueChange = onEmailChange,
                         labelRes = R.string.email_label,
                         icon = IconEmailMail,
+                        readOnly = true,
+                        hintRes = R.string.email_cannot_change,
                     )
                 }
                 item {
@@ -581,10 +585,14 @@ private fun EditProfileField(
     onValueChange: (String) -> Unit,
     labelRes: Int,
     icon: ImageVector,
+    readOnly: Boolean = false,
+    hintRes: Int? = null,
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
+        readOnly = readOnly,
+        supportingText = hintRes?.let { { Text(text = stringResource(it)) } },
         label = {
             Text(
                 text = stringResource(labelRes),

@@ -66,4 +66,14 @@ class AccountViewModelTest {
         val ui = applyDetails(AccountUiState(isSpecialist = true), null, phoneEdited = false, today = today)
         assertEquals(AccountUiState(isSpecialist = true), ui)
     }
+
+    @Test
+    fun countsGoIntoTheCardAndNullKeepsTheOldValue() {
+        val first = applyCounts(AccountUiState(), medicalFiles = 3, unreadNotifications = 2)
+        assertEquals(3, first.medicalFilesCount)
+        assertEquals(2, first.newNotificationsCount)
+        val second = applyCounts(first, medicalFiles = null, unreadNotifications = 0)
+        assertEquals(3, second.medicalFilesCount)
+        assertEquals(0, second.newNotificationsCount)
+    }
 }

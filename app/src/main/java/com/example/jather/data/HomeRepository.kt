@@ -7,6 +7,11 @@ import com.example.jather.ui.screens.ProgressOverviewData
 import com.example.jather.ui.screens.SpecialistNoteData
 import com.example.jather.ui.screens.WeightProgressData
 import com.example.jather.data.local.AppointmentEntity
+import com.example.jather.data.local.FollowUpDao
+import com.example.jather.data.local.UserDetailsDao
+import com.example.jather.ui.screens.toArabicNumber
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Calendar
 
 /** What the client home shows that comes from other features. */
@@ -14,7 +19,9 @@ data class ClientHomeData(
     val nextAppointment: NextAppointmentData = NextAppointmentData(),
     val weightProgress: WeightProgressData = WeightProgressData(),
     val latestNote: SpecialistNoteData = SpecialistNoteData(),
-    val progressOverview: ProgressOverviewData = ProgressOverviewData()
+    val progressOverview: ProgressOverviewData = ProgressOverviewData(),
+    /** The weight of the first weekly follow-up; the card uses it to show the change. */
+    val startWeightKg: Double? = null
 )
 
 /** What the specialist home shows that comes from other features. */
@@ -34,16 +41,18 @@ data class SpecialistHomeData(
  *
  * Demo Mode uses DemoHomeData.
  */
-class HomeRepository {
+class HomeRepository(
+    private val followUpDao: FollowUpDao? = null,
+    private val userDetailsDao: UserDetailsDao? = null
+) {
 
     suspend fun loadClientHome(
         clientId: String,
-        demo: Boolean
+        demo: Boolean,
+        userId: String = clientId
     ): ClientHomeData {
 
-        if (demo) return DemoHomeData.client()
-
-        // Appointments - Haya
+        // Appointments - Haya: the same schedule data in Demo Mode and for real accounts.
         val now = System.currentTimeMillis()
 
         val appointments =
@@ -89,8 +98,59 @@ class HomeRepository {
             )
         } ?: NextAppointmentData()
 
+        // Demo Mode: weight, note and progress are demo data, the appointment comes from the schedule.
+        if (demo) return DemoHomeData.client().copy(nextAppointment = nextAppointmentData)
+
+        // Weekly follow-ups (Sarah M.) and the profile: start weight and goal for the weight card.
+        val startWeight = followUpDao
+            ?.observeFollowUps(userId)
+            ?.first()
+            ?.lastOrNull()
+            ?.weightKg
+
+        val goal = userDetailsDao?.getDetails(userId)?.goal.orEmpty()
+
+        val weightProgress = WeightProgressData(
+            startWeightText = startWeight
+                ?.let { "البداية " + toArabicNumber(it) + " كجم" }
+                .orEmpty(),
+            goalWeightText = if (goal.isNotBlank()) "الهدف: $goal" else ""
+        )
+
+        // Nutrition plans (Lara): the note of the latest published plan.
+        val latestNote = latestPlanNote(
+            userId = userId,
+            specialistName = appointments
+                .firstOrNull { it.specialistName.isNotBlank() }
+                ?.specialistName
+        )
+
         return ClientHomeData(
-            nextAppointment = nextAppointmentData
+            nextAppointment = nextAppointmentData,
+            weightProgress = weightProgress,
+            latestNote = latestNote,
+            startWeightKg = startWeight
+        )
+    }
+
+    /** The note written in the latest published plan of this client, or an empty note. */
+    private suspend fun latestPlanNote(
+        userId: String,
+        specialistName: String?
+    ): SpecialistNoteData {
+        val planClientId = PlanRepository.clientIdForUser(userId) ?: return SpecialistNoteData()
+
+        // The plans are loaded in the background when the app starts.
+        withTimeoutOrNull(2000) { PlanRepository.isLoaded.first { it } }
+
+        val plan = PlanRepository.latestPublishedPlanFor(planClientId)
+            ?: return SpecialistNoteData()
+        if (plan.notes.isBlank()) return SpecialistNoteData()
+
+        return SpecialistNoteData(
+            specialistName = specialistName?.takeIf { it.isNotBlank() } ?: "الأخصائي",
+            timeText = "خطة الأسبوع " + toArabicNumber(plan.week.toDouble()).substringBefore('\u066B'),
+            noteText = plan.notes
         )
     }
 
@@ -99,9 +159,7 @@ class HomeRepository {
         demo: Boolean
     ): SpecialistHomeData {
 
-        if (demo) return DemoHomeData.specialist()
-
-        // Appointments - Haya
+        // Appointments - Haya: the same schedule data in Demo Mode and for real accounts.
         val today = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)
@@ -158,6 +216,9 @@ class HomeRepository {
         } else {
             appointments.map { it.clientId }.distinct().size
         }
+
+        // Demo Mode: the follow-ups are demo data, today's appointments come from the schedule.
+        if (demo) return DemoHomeData.specialist().copy(todayAppointments = todayAppointments)
 
         return SpecialistHomeData(
             todayAppointments = todayAppointments,

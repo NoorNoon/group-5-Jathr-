@@ -120,7 +120,7 @@ class EditProfileViewModel(application: Application) : AndroidViewModel(applicat
             return
         }
         viewModelScope.launch {
-            // TODO: logic - changing the email must also update Firebase Authentication, so it is not saved here yet
+            // The email is the login name: the screen shows it but it is not changed here.
             repository.saveProfile(
                 uid = uid,
                 name = form.fullName.trim(),

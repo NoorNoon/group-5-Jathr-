@@ -11,6 +11,7 @@
     <string name="client_tab">عميل</string>
     <string name="specialist_tab">الأخصائي</string>
     <string name="email_label">البريد الإلكتروني</string>
+    <string name="email_cannot_change">لا يمكن تغيير البريد الإلكتروني لأنه اسم الدخول</string>
     <string name="gender_label">الجنس</string>
     <string name="birth_date_label">تاريخ الميلاد (اختياري)</string>
     <string name="height_label">الطول (سم)</string>
