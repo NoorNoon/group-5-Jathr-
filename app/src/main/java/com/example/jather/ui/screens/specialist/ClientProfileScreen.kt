@@ -1,5 +1,6 @@
 package com.example.jather.ui.screens.specialist
 
+import com.example.jather.data.PlanRepository
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,7 +32,10 @@ import androidx.compose.material.icons.outlined.Person
 
 @Composable
 fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
-    val client = mockClients.find { it.id == clientId } ?: mockClients[0]
+    val client = mockClients.find { it.id == clientId }
+        ?: PlanRepository.clients.find { it.id == clientId }
+            ?.let { SpecialistClient(it.id, it.name, "متابعة صحية ونظام غذائي", 1, "نشط") }
+        ?: mockClients[0]
     var selectedTab by remember { mutableStateOf("الملخص") }
     var noteText by remember { mutableStateOf("") }
     var snackbarMessage by remember { mutableStateOf<String?>(null) }
