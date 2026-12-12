@@ -209,6 +209,7 @@ object AppointmentRepository {
 
         return userAccountDao?.getUserById(clientId)?.fullName
             ?: userDao?.getUserByUid(clientId)?.name
+            ?: clientId.toIntOrNull()?.let { id -> DemoData.clients.firstOrNull { it.id == id }?.name }
             ?: "عميل"
     }
 
