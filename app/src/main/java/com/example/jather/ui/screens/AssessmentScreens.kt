@@ -1,6 +1,8 @@
 package com.example.jather.ui.screens
 
 import android.app.Application
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -33,6 +35,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+
+/**
+ * Safely unwraps Context wrappers to find the underlying ComponentActivity.
+ */
+tailrec fun Context.findActivity(): ComponentActivity? = when (this) {
+    is ComponentActivity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
 
 /**
  * Normalizes numeric input strings by converting Arabic-Indic digits (٠-٩) to Western Arabic digits (0-9),
@@ -171,7 +182,12 @@ class AssessmentViewModel(application: Application) : AndroidViewModel(applicati
 @Composable
 fun AssessmentStep1Screen(navController: NavController) {
     val context = LocalContext.current
-    val viewModel: AssessmentViewModel = viewModel(viewModelStoreOwner = context as ComponentActivity)
+    val activity = remember(context) { context.findActivity() }
+    val viewModel: AssessmentViewModel = if (activity != null) {
+        viewModel(viewModelStoreOwner = activity)
+    } else {
+        viewModel()
+    }
 
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -276,7 +292,12 @@ fun AssessmentStep1Screen(navController: NavController) {
 @Composable
 fun AssessmentStep2Screen(navController: NavController) {
     val context = LocalContext.current
-    val viewModel: AssessmentViewModel = viewModel(viewModelStoreOwner = context as ComponentActivity)
+    val activity = remember(context) { context.findActivity() }
+    val viewModel: AssessmentViewModel = if (activity != null) {
+        viewModel(viewModelStoreOwner = activity)
+    } else {
+        viewModel()
+    }
     val goals = listOf("إنقاص الوزن", "بناء العضلات", "الحفاظ على الوزن الصحي", "تحسين اللياقة العامة")
 
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -352,7 +373,12 @@ fun AssessmentStep2Screen(navController: NavController) {
 @Composable
 fun AssessmentStep3Screen(navController: NavController) {
     val context = LocalContext.current
-    val viewModel: AssessmentViewModel = viewModel(viewModelStoreOwner = context as ComponentActivity)
+    val activity = remember(context) { context.findActivity() }
+    val viewModel: AssessmentViewModel = if (activity != null) {
+        viewModel(viewModelStoreOwner = activity)
+    } else {
+        viewModel()
+    }
 
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(
