@@ -1,5 +1,7 @@
 package com.example.jather.ui.screens
 
+import com.example.jather.navigation.SessionRole
+import com.example.jather.data.UserRepository
 import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
@@ -168,6 +170,11 @@ class AssessmentViewModel(application: Application) : AndroidViewModel(applicati
             )
 
             try {
+                if (userDao.getUserById(userId) == null && userId == "demo_client_uid") {
+                    UserRepository.loginDemo(isSpecialist = false).getOrThrow()
+                    SessionRole.isSpecialist = false
+                    SessionRole.hasDemoData = true
+                }
                 userDao.saveAssessmentAtomic(clientProfile, updatedDetails)
                 _saveState.value = true
                 generalError = null

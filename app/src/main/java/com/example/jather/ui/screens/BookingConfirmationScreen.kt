@@ -24,7 +24,6 @@ import com.example.jather.data.BookingCheckoutStore
 import com.example.jather.data.DemoData
 import com.example.jather.navigation.Screen
 import com.example.jather.ui.components.JathrBottomBar
-import com.example.jather.data.currentUserId
 
 // Local Color Palette (Matching PackagesScreen.kt)
 private val PrimaryPurple = Color(0xFF6B4E8C)
@@ -45,11 +44,7 @@ fun BookingConfirmationScreen(navController: NavController) {
 
     val storeAppointment by BookingCheckoutStore.lastConfirmedAppointment.collectAsState()
 
-    val clientId = if (currentUserId() == "demo_client_uid") {
-        DemoData.CURRENT_CLIENT_ID.toString()
-    } else {
-        currentUserId()
-    }
+    val clientId = AppointmentRepository.activeClientId()
 
     val roomAppointments by AppointmentRepository
         .observeAppointments(clientId)

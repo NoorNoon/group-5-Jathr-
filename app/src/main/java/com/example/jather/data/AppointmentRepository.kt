@@ -21,6 +21,16 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
+const val DEMO_SPECIALIST_KEY = "1"
+
+// The demo specialist account and the demo specialist in the booking list are the same person
+fun specialistKey(id: String): String =
+    if (id == "demo_specialist_uid") DEMO_SPECIALIST_KEY else id
+
+// The demo client account is the demo client of the other screens
+fun clientKey(id: String): String =
+    if (id == "demo_client_uid") DemoData.CURRENT_CLIENT_ID.toString() else id
+
 object AppointmentRepository {
 
     private var dao: AppointmentDao? = null
@@ -56,26 +66,10 @@ object AppointmentRepository {
     }
 
     // Current client ID, including Demo Mode
-    fun activeClientId(): String {
-        val userId = currentUserId()
-
-        return if (userId == "demo_client_uid") {
-            DemoData.CURRENT_CLIENT_ID.toString()
-        } else {
-            userId
-        }
-    }
+    fun activeClientId(): String = clientKey(currentUserId())
 
     // Current specialist ID, including Demo Mode
-    fun activeSpecialistId(): String {
-        val userId = currentUserId()
-
-        return if (userId == "demo_specialist_uid") {
-            "1"
-        } else {
-            userId
-        }
-    }
+    fun activeSpecialistId(): String = specialistKey(currentUserId())
 
     // Check whether the current user owns the appointment
     private fun canAccessAppointment(
@@ -150,11 +144,16 @@ object AppointmentRepository {
         }
     }
 
-    // Save a new appointment
+    // Save a new appointment with the same client and specialist ids both sides read
     suspend fun saveAppointment(
         appointment: AppointmentEntity
     ) {
-        dao?.insertAppointment(appointment)
+        dao?.insertAppointment(
+            appointment.copy(
+                clientId = clientKey(appointment.clientId),
+                specialistId = specialistKey(appointment.specialistId)
+            )
+        )
     }
 
     // Retrieve client appointments
@@ -171,13 +170,27 @@ object AppointmentRepository {
         return dao?.getSpecialistAppointments(specialistId) ?: emptyList()
     }
 
-    // Observe registered specialists
+    // Observe the specialists a client can book: the demo specialist and every registered specialist account
     fun observeRegisteredSpecialists():
             Flow<List<UserProfileEntity>> {
 
-        return userDao?.observeUsers()?.map { users ->
-            users.filter { it.isSpecialist }
-        } ?: flowOf(emptyList())
+        val demoSpecialist = UserProfileEntity(
+            uid = DEMO_SPECIALIST_KEY,
+            email = "",
+            name = DemoData.SPECIALIST_NAME,
+            isSpecialist = true
+        )
+        val accounts = userAccountDao?.observeRegisteredSpecialists() ?: flowOf(emptyList())
+        return accounts.map { list ->
+            listOf(demoSpecialist) + list.map { account ->
+                UserProfileEntity(
+                    uid = account.userId,
+                    email = account.email,
+                    name = account.fullName,
+                    isSpecialist = true
+                )
+            }
+        }
     }
 
     // Retrieve specialist profile
@@ -196,6 +209,7 @@ object AppointmentRepository {
 
         return userAccountDao?.getUserById(clientId)?.fullName
             ?: userDao?.getUserByUid(clientId)?.name
+            ?: clientId.toIntOrNull()?.let { id -> DemoData.clients.firstOrNull { it.id == id }?.name }
             ?: "عميل"
     }
 

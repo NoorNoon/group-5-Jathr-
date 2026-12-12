@@ -46,9 +46,10 @@ class PlansListViewModel : ViewModel() {
     val uiState: StateFlow<PlansListUiState> = combine(
         PlanRepository.plans,
         filter,
-        selectedClient
-    ) { allPlans, currentFilter, client ->
-        buildPlansListUiState(allPlans, currentFilter, client, PlanRepository.clients)
+        selectedClient,
+        PlanRepository.clientsFlow
+    ) { allPlans, currentFilter, client, clients ->
+        buildPlansListUiState(allPlans, currentFilter, client, clients)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),

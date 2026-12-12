@@ -1,9 +1,8 @@
-package com.example.jather.ui.screens.plans
+package com.example.jather.ui.screens
 
 import com.example.jather.data.model.DietPlan
 import com.example.jather.data.model.PlanStatus
 import com.example.jather.data.model.WeekDay
-import com.example.jather.ui.screens.NutritionPlanUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

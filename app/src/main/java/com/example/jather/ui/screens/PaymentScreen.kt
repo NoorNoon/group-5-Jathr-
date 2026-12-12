@@ -29,7 +29,6 @@ import com.example.jather.ui.components.JathrBottomBar
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
-import com.example.jather.data.currentUserId
 
 // Local Color Palette (Matching PackagesScreen.kt)
 private val DarkPurple = Color(0xFF3B2A50)
@@ -46,7 +45,14 @@ private val SuccessBg = Color(0xFFE3F2E8)
 @Composable
 fun PaymentScreen(navController: NavController) {
     var selectedMethod by remember { mutableStateOf("mada") }
-    var cardHolderName by remember { mutableStateOf(DemoData.currentClientName) }
+    var cardHolderName by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        if (cardHolderName.isBlank()) {
+            cardHolderName = AppointmentRepository.getClientName(AppointmentRepository.activeClientId())
+                .takeIf { it != "عميل" }
+                ?: DemoData.currentClientName
+        }
+    }
     var cardNumber by remember { mutableStateOf("4532 •••• •••• 8892") }
     var expiryDate by remember { mutableStateOf("08/27") }
     var cvv by remember { mutableStateOf("321") }
@@ -329,11 +335,7 @@ fun PaymentScreen(navController: NavController) {
                             onClick = {
                                 scope.launch {
                                     val refNumber = "#JATHR-${(10000..99999).random()}"
-                                    val clientId = if (currentUserId() == "demo_client_uid") {
-                                        DemoData.CURRENT_CLIENT_ID.toString()
-                                    } else {
-                                        currentUserId()
-                                    }
+                                    val clientId = AppointmentRepository.activeClientId()
                                     val now = LocalDate.now()
                                     val dateFormatter = DateTimeFormatter.ofPattern("yyyy/MM/dd")
                                     val startDateStr = now.format(dateFormatter)
