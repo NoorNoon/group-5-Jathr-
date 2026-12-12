@@ -18,6 +18,9 @@ interface UserAccountDao {
     @Query("SELECT * FROM user_account WHERE role = 'CLIENT' AND user_id NOT LIKE 'demo_%' ORDER BY full_name")
     fun observeRegisteredClients(): Flow<List<UserAccountEntity>>
 
+    @Query("SELECT * FROM user_account WHERE role = 'SPECIALIST' AND user_id NOT LIKE 'demo_%' ORDER BY full_name")
+    fun observeRegisteredSpecialists(): Flow<List<UserAccountEntity>>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertUser(user: UserAccountEntity)
 
