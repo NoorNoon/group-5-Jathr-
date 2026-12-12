@@ -1,7 +1,9 @@
+
 package com.example.jather.data.local
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import androidx.room.ColumnInfo
 import java.util.UUID
 
 @Entity(tableName = "appointment")
@@ -20,4 +22,25 @@ data class AppointmentEntity(
     val totalPrice: Double,
     val paymentStatus: String = "PAID",
     val createdAt: Long = System.currentTimeMillis(),
+
+    // Appointment status
+    @ColumnInfo(defaultValue = "'CONFIRMED'")
+    val appointmentStatus: String = "CONFIRMED",
+
+    // Session meeting link
+    @ColumnInfo(defaultValue = "''")
+    val meetingLink: String = "",
+
+    // Session rating
+    val rating: Int? = null,
+
+    @ColumnInfo(defaultValue = "''")
+    val ratingComment: String = "",
+
+    // Session summary
+    @ColumnInfo(defaultValue = "''")
+    val sessionSummary: String = "",
+
+    @ColumnInfo(defaultValue = "''")
+    val sessionRecommendations: String = ""
 )

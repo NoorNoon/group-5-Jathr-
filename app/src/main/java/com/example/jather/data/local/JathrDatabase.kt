@@ -1,3 +1,4 @@
+
 package com.example.jather.data.local
 
 import android.content.Context
@@ -23,7 +24,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SpecialistProfileEntity::class,
         NotificationSettingEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = false
 )
 abstract class JathrDatabase : RoomDatabase() {
@@ -101,6 +102,7 @@ abstract class JathrDatabase : RoomDatabase() {
                         PRIMARY KEY(`id`)
                     )
                 """)
+
                 db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_availability_specialistId_dayOfWeek` ON `availability` (`specialistId`, `dayOfWeek`)")
             }
         }
@@ -132,29 +134,30 @@ abstract class JathrDatabase : RoomDatabase() {
         val MIGRATION_5_6 = object : Migration(5, 6) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("""
-            CREATE TABLE IF NOT EXISTS `weekly_followup` (
-                `followUpId` TEXT NOT NULL,
-                `clientId` TEXT NOT NULL,
-                `careId` TEXT,
-                `weekStartDate` TEXT NOT NULL,
-                `weightKg` REAL NOT NULL,
-                `waistCm` REAL,
-                `adherenceLevel` TEXT NOT NULL,
-                `waterIntakeBand` TEXT NOT NULL,
-                `energyLevel` TEXT NOT NULL,
-                `difficulty` TEXT NOT NULL,
-                `clientNotes` TEXT NOT NULL,
-                `requestPlanChange` INTEGER NOT NULL,
-                `reviewStatus` TEXT NOT NULL,
-                `submittedAt` INTEGER NOT NULL,
-                PRIMARY KEY(`followUpId`)
-            )
-        """)
+                    CREATE TABLE IF NOT EXISTS `weekly_followup` (
+                        `followUpId` TEXT NOT NULL,
+                        `clientId` TEXT NOT NULL,
+                        `careId` TEXT,
+                        `weekStartDate` TEXT NOT NULL,
+                        `weightKg` REAL NOT NULL,
+                        `waistCm` REAL,
+                        `adherenceLevel` TEXT NOT NULL,
+                        `waterIntakeBand` TEXT NOT NULL,
+                        `energyLevel` TEXT NOT NULL,
+                        `difficulty` TEXT NOT NULL,
+                        `clientNotes` TEXT NOT NULL,
+                        `requestPlanChange` INTEGER NOT NULL,
+                        `reviewStatus` TEXT NOT NULL,
+                        `submittedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`followUpId`)
+                    )
+                """)
+
                 db.execSQL("""
-            CREATE UNIQUE INDEX IF NOT EXISTS
-            `index_weekly_followup_clientId_weekStartDate`
-            ON `weekly_followup` (`clientId`, `weekStartDate`)
-        """)
+                    CREATE UNIQUE INDEX IF NOT EXISTS
+                    `index_weekly_followup_clientId_weekStartDate`
+                    ON `weekly_followup` (`clientId`, `weekStartDate`)
+                """)
             }
         }
 
@@ -197,6 +200,7 @@ abstract class JathrDatabase : RoomDatabase() {
                         PRIMARY KEY(`id`)
                     )
                 """)
+
                 db.execSQL("""
                     CREATE TABLE IF NOT EXISTS `user_subscription` (
                         `id` TEXT NOT NULL,
@@ -216,7 +220,8 @@ abstract class JathrDatabase : RoomDatabase() {
             }
         }
 
-        // Migration from 8 to 9: Adds official auth and profile tables matching the relational schema in PDF
+        // Migration from 8 to 9: Adds official auth and profile
+        // tables matching the relational schema in PDF.
         val MIGRATION_8_9 = object : Migration(8, 9) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("""
@@ -233,6 +238,7 @@ abstract class JathrDatabase : RoomDatabase() {
                         PRIMARY KEY(`user_id`)
                     )
                 """)
+
                 db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_user_account_email` ON `user_account` (`email`)")
                 db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_user_account_auth_uid` ON `user_account` (`auth_uid`)")
 
@@ -263,6 +269,7 @@ abstract class JathrDatabase : RoomDatabase() {
                         FOREIGN KEY(`user_id`) REFERENCES `user_account`(`user_id`) ON DELETE RESTRICT
                     )
                 """)
+
                 db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_specialist_profile_license_number` ON `specialist_profile` (`license_number`)")
 
                 db.execSQL("""
@@ -277,6 +284,38 @@ abstract class JathrDatabase : RoomDatabase() {
             }
         }
 
+        // Migration from 9 to 10 - Haya
+        // Adds appointment status, meeting link,
+        // session rating and session summary.
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+
+                db.execSQL(
+                    "ALTER TABLE `appointment` ADD COLUMN `appointmentStatus` TEXT NOT NULL DEFAULT 'CONFIRMED'"
+                )
+
+                db.execSQL(
+                    "ALTER TABLE `appointment` ADD COLUMN `meetingLink` TEXT NOT NULL DEFAULT ''"
+                )
+
+                db.execSQL(
+                    "ALTER TABLE `appointment` ADD COLUMN `rating` INTEGER"
+                )
+
+                db.execSQL(
+                    "ALTER TABLE `appointment` ADD COLUMN `ratingComment` TEXT NOT NULL DEFAULT ''"
+                )
+
+                db.execSQL(
+                    "ALTER TABLE `appointment` ADD COLUMN `sessionSummary` TEXT NOT NULL DEFAULT ''"
+                )
+
+                db.execSQL(
+                    "ALTER TABLE `appointment` ADD COLUMN `sessionRecommendations` TEXT NOT NULL DEFAULT ''"
+                )
+            }
+        }
+
         fun getInstance(context: Context): JathrDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -284,9 +323,16 @@ abstract class JathrDatabase : RoomDatabase() {
                     JathrDatabase::class.java,
                     "jathr.db"
                 ).addMigrations(
-                    MIGRATION_1_2, MIGRATION_2_3, MIGRATION_1_3,
-                    MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
-                    MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9
+                    MIGRATION_1_2,
+                    MIGRATION_2_3,
+                    MIGRATION_1_3,
+                    MIGRATION_3_4,
+                    MIGRATION_4_5,
+                    MIGRATION_5_6,
+                    MIGRATION_6_7,
+                    MIGRATION_7_8,
+                    MIGRATION_8_9,
+                    MIGRATION_9_10
                 ).build().also { instance = it }
             }
         }
