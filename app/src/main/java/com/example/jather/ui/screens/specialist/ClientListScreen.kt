@@ -1,5 +1,7 @@
 package com.example.jather.ui.screens.specialist
 
+import com.example.jather.data.PlanRepository
+import com.example.jather.data.accountClientId
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -60,9 +62,10 @@ fun ClientListScreen(navController: NavController) {
                 val appointments = AppointmentRepository.getSpecialistAppointments(specialistId)
                 val clientIds = appointments.map { it.clientId }.distinct()
                 val list = mutableListOf<SpecialistClient>()
-                clientIds.forEachIndexed { index, clientId ->
+                clientIds.forEach { clientId ->
                     val name = AppointmentRepository.getClientName(clientId)
-                    list.add(SpecialistClient(id = index + 1, name = name, goal = "متابعة صحية ونظام غذائي", week = 1, status = "نشط"))
+                    val id = clientId.toIntOrNull() ?: PlanRepository.clientIdForUser(clientId) ?: accountClientId(clientId)
+                    list.add(SpecialistClient(id = id, name = name, goal = "متابعة صحية ونظام غذائي", week = 1, status = "نشط"))
                 }
                 realClients = list
             } catch (_: Exception) {}
