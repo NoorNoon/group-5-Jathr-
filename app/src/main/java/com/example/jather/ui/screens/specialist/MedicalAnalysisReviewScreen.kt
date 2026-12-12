@@ -20,20 +20,40 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import com.example.jather.ui.components.specialist.*
-import kotlinx.coroutines.delay
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.room.withTransaction
+import com.example.jather.data.currentUserId
+import com.example.jather.data.local.MedicalFileReview
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Person
 
 @Composable
-fun MedicalAnalysisReviewScreen(navController: NavController, fileId: Int = 1) {
-    val file = mockFiles.find { it.id == fileId } ?: mockFiles[0]
-    val client = mockClients[0]
-
-    var reviewStatus by remember { mutableStateOf("بانتظار المراجعة") }
-    var reviewNote by remember { mutableStateOf("") }
-    var showSuccessMessage by remember { mutableStateOf(false) }
+fun MedicalAnalysisReviewScreen(navController: NavController, fileId: String) {
+    val context = LocalContext.current
+    val db = careDatabase()
+    val dao = db.specialistCareDao()
+    val specialistId = currentUserId()
+    val savedFile by careState(dao, specialistId, fileId, initial = null) {
+        dao.observeFile(specialistId, fileId)
+    }
+    val file = savedFile ?: return UnavailableCareRecord(navController, "مراجعة التحليل الطبي")
+    val account by careState(dao, specialistId, file.clientId, initial = null) {
+        dao.observeClient(specialistId, file.clientId)
+    }
+    val client = account ?: return UnavailableCareRecord(navController, "مراجعة التحليل الطبي")
+    val savedReview by careState(dao, fileId, specialistId, initial = null) {
+        dao.observeReview(fileId, specialistId)
+    }
+    var statusDraft by rememberSaveable(fileId) { mutableStateOf<String?>(null) }
+    var noteDraft by rememberSaveable(fileId) { mutableStateOf<String?>(null) }
+    val reviewStatus = statusDraft ?: savedReview?.status ?: PENDING_REVIEW
+    val reviewNote = noteDraft ?: savedReview?.note.orEmpty()
+    var saving by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     JathrScrollScreen(
@@ -81,7 +101,7 @@ fun MedicalAnalysisReviewScreen(navController: NavController, fileId: Int = 1) {
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "${client.goal} · ٢٨ سنة",
+                        text = client.goal.orDash(),
                         color = SpecialistTextSecondary,
                         fontSize = 12.sp
                     )
@@ -119,7 +139,7 @@ fun MedicalAnalysisReviewScreen(navController: NavController, fileId: Int = 1) {
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "${file.date} · ${file.size}",
+                            text = file.displayDate(),
                             color = SpecialistTextSecondary,
                             fontSize = 12.sp
                         )
@@ -147,7 +167,13 @@ fun MedicalAnalysisReviewScreen(navController: NavController, fileId: Int = 1) {
 
                     SpecialistSecondaryButton(
                         text = "عرض الملف",
-                        onClick = { },
+                        onClick = {
+                            try {
+                                file.open(context)
+                            } catch (_: Exception) {
+                                message = "تعذّر فتح الملف"
+                            }
+                        },
                         modifier = Modifier.width(130.dp)
                     )
                 }
@@ -187,7 +213,7 @@ fun MedicalAnalysisReviewScreen(navController: NavController, fileId: Int = 1) {
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(if (isSelected) bgCol else SpecialistScreenBg)
                                 .border(1.dp, if (isSelected) textCol else SpecialistBorder, RoundedCornerShape(12.dp))
-                                .clickable { reviewStatus = statusText }
+                                .clickable { statusDraft = statusText }
                                 .padding(vertical = 10.dp, horizontal = 4.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -221,7 +247,7 @@ fun MedicalAnalysisReviewScreen(navController: NavController, fileId: Int = 1) {
                 )
                 OutlinedTextField(
                     value = reviewNote,
-                    onValueChange = { reviewNote = it },
+                    onValueChange = { noteDraft = it },
                     placeholder = { Text("اكتبي ملاحظتك للعميلة", color = SpecialistTextSecondary, fontSize = 13.sp) },
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -244,25 +270,29 @@ fun MedicalAnalysisReviewScreen(navController: NavController, fileId: Int = 1) {
 
             SpecialistPrimaryButton(
                 text = "تسجيل المراجعة",
+                enabled = !saving,
                 onClick = {
-                    showSuccessMessage = true
+                    saving = true
+                    message = null
                     scope.launch {
-                        delay(1200)
-                        navController.popBackStack()
+                        try {
+                            db.withTransaction {
+                                check(dao.getClient(specialistId, file.clientId) != null)
+                                dao.saveReview(MedicalFileReview(fileId, specialistId, reviewStatus, reviewNote.trim()))
+                            }
+                            navController.popBackStack()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            message = "تعذّر حفظ المراجعة"
+                        } finally {
+                            saving = false
+                        }
                     }
                 }
             )
+            message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
-            if (showSuccessMessage) {
-                Text(
-                    text = "تم تسجيل المراجعة",
-                    color = SpecialistGreen,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
         }
     }
 }
@@ -270,5 +300,5 @@ fun MedicalAnalysisReviewScreen(navController: NavController, fileId: Int = 1) {
 @Preview(showBackground = true)
 @Composable
 fun MedicalAnalysisReviewScreenPreview() {
-    MedicalAnalysisReviewScreen(rememberNavController(), 1)
+    MedicalAnalysisReviewScreen(rememberNavController(), "preview")
 }

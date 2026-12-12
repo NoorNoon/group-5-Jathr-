@@ -19,37 +19,24 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import com.example.jather.navigation.navigateToSpecialistAnalysisReview
+import com.example.jather.data.currentUserId
+import com.example.jather.data.local.MedicalFile
 import com.example.jather.ui.components.specialist.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
 
-data class SpecialistFile(
-    val id: Int,
-    val name: String,
-    val type: String,
-    val date: String,
-    val size: String,
-    val status: String
-)
-
-val mockFiles = listOf(
-    SpecialistFile(1, "تحليل الدم الشامل.pdf", "تحليل", "٢٨ سبتمبر", "١٫٢ ميجابايت", "بانتظار المراجعة"),
-    SpecialistFile(2, "تقرير فيتامين د.pdf", "تقرير", "١٥ سبتمبر", "٨٥٠ كيلوبايت", "مراجَع"),
-    SpecialistFile(3, "وصفة طبية.jpg", "وصفة", "١٠ سبتمبر", "٢٫١ ميجابايت", "مراجَع")
-)
-
 @Composable
-fun SpecialistMedicalFilesScreen(navController: NavController, clientId: Int = 1) {
-    var selectedFilter by remember { mutableStateOf("الكل") }
-
-    val filteredFiles = mockFiles.filter { file ->
-        when (selectedFilter) {
-            "نتائج التحليل" -> file.type == "تحليل"
-            "التقارير" -> file.type == "تقرير"
-            "الوصفات" -> file.type == "وصفة"
-            else -> true
-        }
+fun SpecialistMedicalFilesScreen(navController: NavController, clientId: String) {
+    val dao = careDatabase().specialistCareDao()
+    val specialistId = currentUserId()
+    val client by careState(dao, specialistId, clientId, initial = null) {
+        dao.observeClient(specialistId, clientId)
     }
+    if (client == null) return UnavailableCareRecord(navController, "الملفات الطبية")
+    val files by careState(dao, clientId, initial = emptyList()) { dao.observeFiles(clientId) }
+    val reviews by careState(dao, specialistId, initial = emptyList()) { dao.observeReviews(specialistId) }
+    var selectedFilter by remember { mutableStateOf("الكل") }
+    val filteredFiles = files.filter { selectedFilter == "الكل" || it.type == selectedFilter }
 
     JathrScrollScreen(
         navController = navController,
@@ -106,6 +93,7 @@ fun SpecialistMedicalFilesScreen(navController: NavController, clientId: Int = 1
                 filteredFiles.forEach { file ->
                     SpecialistFileCard(
                         file = file,
+                        status = reviews.find { it.fileId == file.id }?.status ?: PENDING_REVIEW,
                         onViewClick = { navController.navigateToSpecialistAnalysisReview(file.id) }
                     )
                 }
@@ -125,8 +113,8 @@ fun SpecialistMedicalFilesScreen(navController: NavController, clientId: Int = 1
 }
 
 @Composable
-fun SpecialistFileCard(file: SpecialistFile, onViewClick: () -> Unit) {
-    val (badgeBg, badgeText) = if (file.status == "مراجَع") {
+fun SpecialistFileCard(file: MedicalFile, status: String, onViewClick: () -> Unit) {
+    val (badgeBg, badgeText) = if (status == "تمت المراجعة") {
         SpecialistGreenBg to SpecialistGreen
     } else {
         SpecialistAmberBg to SpecialistAmber
@@ -165,7 +153,7 @@ fun SpecialistFileCard(file: SpecialistFile, onViewClick: () -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "${file.date} · ${file.size}",
+                    text = file.displayDate(),
                     color = SpecialistTextSecondary,
                     fontSize = 12.sp
                 )
@@ -179,7 +167,7 @@ fun SpecialistFileCard(file: SpecialistFile, onViewClick: () -> Unit) {
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = file.status,
+                    text = status,
                     color = badgeText,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold
@@ -221,5 +209,5 @@ fun SpecialistFileCard(file: SpecialistFile, onViewClick: () -> Unit) {
 @Preview(showBackground = true)
 @Composable
 fun SpecialistMedicalFilesScreenPreview() {
-    SpecialistMedicalFilesScreen(rememberNavController(), 1)
+    SpecialistMedicalFilesScreen(rememberNavController(), "preview")
 }

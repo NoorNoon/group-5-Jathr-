@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.jather.data.AppointmentRepository
+import com.example.jather.data.currentUserId
 import com.example.jather.data.BookingCheckoutStore
 import com.example.jather.data.CheckoutItem
 import com.example.jather.data.DemoData
@@ -382,7 +383,7 @@ fun PaymentScreen(navController: NavController) {
                                             val app = AppointmentEntity(
                                                 id = "app_${System.currentTimeMillis()}",
                                                 referenceNumber = refNumber,
-                                                clientId = clientId,
+                                                clientId = currentUserId(),
                                                 specialistId = item.draft.specialistId,
                                                 specialistName = item.draft.specialistName,
                                                 sessionType = item.draft.sessionType,

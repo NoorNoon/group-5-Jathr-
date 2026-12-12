@@ -23,9 +23,12 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.example.jather.navigation.Screen
+import com.example.jather.navigation.SessionRole
 import com.example.jather.ui.components.JathrBottomBar
 import com.example.jather.ui.components.bottomNavItems
 import com.example.jather.data.DemoData
+import androidx.compose.ui.platform.LocalContext
+import com.example.jather.data.local.JathrDatabase
 
 // Local Color Palette (Matching PackagesScreen.kt)
 private val DarkPurple = Color(0xFF3B2A50)
@@ -47,12 +50,13 @@ data class Specialist(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookAppointmentScreen(navController: NavController) {
-    val specialists = remember {
-        listOf(
-            Specialist("1", DemoData.SPECIALIST_NAME, "أخصائية تغذية علاجية", "⭐ 4.9", "👩‍⚕️"),
-            Specialist("2", "د. خالد العمري", "مستشار سمنة وزيادة وزن", "⭐ 4.8", "👨‍⚕️"),
-            Specialist("3", "أ. نورة الفالح", "أخصائية تغذية رياضية", "⭐ 4.9", "🥗")
-        )
+    val context = LocalContext.current
+    val demo = SessionRole.hasDemoData
+    val directory by remember(context, demo) {
+        JathrDatabase.getInstance(context).specialistCareDao().observeSpecialists(demo)
+    }.collectAsState(initial = null)
+    val specialists = directory.orEmpty().map {
+        Specialist(it.id, it.name, it.specialty, "", "👤")
     }
 
     val dates = remember {
@@ -67,7 +71,9 @@ fun BookAppointmentScreen(navController: NavController) {
         listOf("استشارة فيديو مباشرة", "محادثة صوتية", "محادثة نصية (شات)")
     }
 
-    var selectedSpecialistId by remember { mutableStateOf("1") }
+    var specialistSelection by remember { mutableStateOf<String?>(null) }
+    val selectedSpecialistId = specialists.firstOrNull { it.id == specialistSelection }?.id
+        ?: specialists.firstOrNull()?.id.orEmpty()
     var selectedDate by remember { mutableStateOf(dates[1]) }
     var selectedTimeSlot by remember { mutableStateOf(timeSlots[1]) }
     var selectedType by remember { mutableStateOf(consultationTypes[0]) }
@@ -151,6 +157,9 @@ fun BookAppointmentScreen(navController: NavController) {
                             color = DarkPurple
                         )
 
+                        if (directory?.isEmpty() == true) {
+                            Text("لا يوجد أخصائي مسجل للحجز", color = SecondaryText, fontSize = 13.sp)
+                        }
                         specialists.forEach { specialist ->
                             val isSelected = selectedSpecialistId == specialist.id
                             Card(
@@ -161,7 +170,7 @@ fun BookAppointmentScreen(navController: NavController) {
                                         if (isSelected) PrimaryPurple else BorderColor,
                                         RoundedCornerShape(16.dp)
                                     )
-                                    .clickable { selectedSpecialistId = specialist.id },
+                                    .clickable { specialistSelection = specialist.id },
                                 shape = RoundedCornerShape(16.dp),
                                 colors = CardDefaults.cardColors(
                                     containerColor = if (isSelected) LightLavender else Color.White
@@ -391,6 +400,7 @@ fun BookAppointmentScreen(navController: NavController) {
                         }
 
                         Button(
+                            enabled = selectedSpecialistId.isNotEmpty(),
                             onClick = {
                                 val specName = specialists.find { it.id == selectedSpecialistId }?.name ?: DemoData.SPECIALIST_NAME
                                 val draft = com.example.jather.data.AppointmentDraft(

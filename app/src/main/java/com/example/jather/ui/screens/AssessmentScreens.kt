@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -11,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.AndroidViewModel
@@ -45,20 +47,22 @@ fun normalizeNumericInput(input: String): String {
         .replace('٧', '7')
         .replace('٨', '8')
         .replace('٩', '9')
+        .replace('٫', '.')
+        .replace(',', '.')
 }
 
 /**
  * Shared state store for multi-step Nutrition Assessment to ensure data persistence across steps.
  */
 object AssessmentStateStore {
-    var age: String = ""
-    var gender: String = "أنثى"
-    var weightInput: String = ""
-    var heightInput: String = ""
-    var targetWeight: String = ""
-    var healthGoal: String = "إنقاص الوزن"
-    var chronicConditions: String = ""
-    var allergies: String = ""
+    var age by mutableStateOf("")
+    var gender by mutableStateOf("أنثى")
+    var weightInput by mutableStateOf("")
+    var heightInput by mutableStateOf("")
+    var targetWeight by mutableStateOf("")
+    var healthGoal by mutableStateOf("إنقاص الوزن")
+    var chronicConditions by mutableStateOf("")
+    var allergies by mutableStateOf("")
 }
 
 /**
@@ -182,6 +186,7 @@ fun AssessmentStep1Screen(navController: NavController, viewModel: AssessmentVie
             OutlinedTextField(
                 value = viewModel.age,
                 onValueChange = { viewModel.age = it },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 label = { Text("العمر (سنة)") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
@@ -202,6 +207,7 @@ fun AssessmentStep1Screen(navController: NavController, viewModel: AssessmentVie
             OutlinedTextField(
                 value = viewModel.weightInput,
                 onValueChange = { viewModel.weightInput = it },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 label = { Text("الوزن الحالي (كجم)") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
@@ -212,6 +218,7 @@ fun AssessmentStep1Screen(navController: NavController, viewModel: AssessmentVie
             OutlinedTextField(
                 value = viewModel.heightInput,
                 onValueChange = { viewModel.heightInput = it },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 label = { Text("الطول (سم)") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
@@ -291,6 +298,7 @@ fun AssessmentStep2Screen(navController: NavController, viewModel: AssessmentVie
             OutlinedTextField(
                 value = viewModel.targetWeight,
                 onValueChange = { viewModel.targetWeight = it },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 label = { Text("الوزن المستهدف (كجم)") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,

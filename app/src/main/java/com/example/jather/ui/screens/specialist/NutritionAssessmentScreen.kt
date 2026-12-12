@@ -21,17 +21,35 @@ import com.example.jather.ui.components.specialist.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Check
+import androidx.room.withTransaction
+import com.example.jather.data.currentUserId
+import com.example.jather.ui.screens.normalizeNumericInput
+import com.example.jather.data.local.ClientProfileEntity
+import com.example.jather.data.local.UserDetailsEntity
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 @Composable
-fun NutritionAssessmentScreen(navController: NavController, clientId: Int = 1) {
-    val client = mockClients.find { it.id == clientId } ?: mockClients[0]
+fun NutritionAssessmentScreen(navController: NavController, clientId: String) {
+    val db = careDatabase()
+    val dao = db.specialistCareDao()
+    val specialistId = currentUserId()
+    val record by careState(dao, specialistId, clientId, initial = null) {
+        dao.observeClient(specialistId, clientId)
+    }
+    val client = record ?: return UnavailableCareRecord(navController, "التقييم الغذائي")
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
     var step by remember { mutableStateOf(1) }
-    var age by remember { mutableStateOf("٢٨") }
-    var height by remember { mutableStateOf("١٦٢") }
-    var weight by remember { mutableStateOf("٧١") }
-    var gender by remember { mutableStateOf("أنثى") }
-    var goal by remember { mutableStateOf("إنقاص الوزن") }
-    var conditions by remember { mutableStateOf(setOf("ضغط الدم", "حساسية اللاكتوز")) }
+    var age by remember { mutableStateOf(client.age.takeIf { it > 0 }?.toString().orEmpty()) }
+    var height by remember { mutableStateOf(client.height) }
+    var weight by remember { mutableStateOf(client.weight) }
+    var gender by remember { mutableStateOf(client.gender) }
+    var goal by remember { mutableStateOf(client.goal) }
+    var conditions by remember {
+        mutableStateOf(client.conditions.split(',', '،').map(String::trim).filter(String::isNotEmpty).toSet())
+    }
 
     JathrScrollScreen(
         navController = navController,
@@ -136,6 +154,7 @@ fun NutritionAssessmentScreen(navController: NavController, clientId: Int = 1) {
                 }
             }
 
+            errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -148,7 +167,52 @@ fun NutritionAssessmentScreen(navController: NavController, clientId: Int = 1) {
                 Box(Modifier.weight(1f)) {
                     SpecialistPrimaryButton(
                         text = if (step < 3) "التالي" else "إنهاء",
-                        onClick = { if (step < 3) step++ else navController.popBackStack() }
+                        enabled = !saving,
+                        onClick = finish@{
+                            if (step < 3) {
+                                step++
+                                return@finish
+                            }
+                            val years = normalizeNumericInput(age).toIntOrNull()
+                            val cm = normalizeNumericInput(height).toDoubleOrNull()
+                            val kg = normalizeNumericInput(weight).toDoubleOrNull()
+                            if (years == null || years !in 1..120 || cm == null || !cm.isFinite() || cm <= 0 ||
+                                kg == null || !kg.isFinite() || kg <= 0 || gender.isBlank() || goal.isBlank()
+                            ) {
+                                errorMessage = "أكمل العمر والطول والوزن والجنس والهدف بقيم صحيحة"
+                                return@finish
+                            }
+                            val savedGender = gender
+                            val savedGoal = goal
+                            val savedConditions = (conditions - "لا يوجد").joinToString("، ")
+                            saving = true
+                            errorMessage = null
+                            scope.launch {
+                                try {
+                                    db.withTransaction {
+                                        val accounts = db.userAccountDao()
+                                        val latestClient = checkNotNull(dao.getClient(specialistId, clientId))
+                                        val profile = accounts.getClientProfile(clientId) ?: ClientProfileEntity(
+                                            userId = clientId, allergies = latestClient.allergies
+                                        )
+                                        val details = accounts.getLegacyDetails(clientId) ?: UserDetailsEntity(clientId)
+                                        accounts.saveAssessmentAtomic(
+                                            profile.copy(ageYears = years, heightCm = cm, initialWeightKg = kg,
+                                                gender = savedGender, healthGoal = savedGoal, conditionsText = savedConditions),
+                                            details.copy(heightCm = cm.toString(), weightKg = kg.toString(),
+                                                gender = savedGender, goal = savedGoal, chronicConditions = savedConditions)
+                                        )
+                                    }
+                                    navController.popBackStack()
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    errorMessage = "تعذّر حفظ التقييم"
+                                } finally {
+                                    saving = false
+                                }
+                            }
+                        }
                     )
                 }
             }
@@ -211,5 +275,5 @@ private fun AssessmentChip(
 @Preview(showBackground = true)
 @Composable
 fun NutritionAssessmentScreenPreview() {
-    NutritionAssessmentScreen(rememberNavController(), 1)
+    NutritionAssessmentScreen(rememberNavController(), "preview")
 }
