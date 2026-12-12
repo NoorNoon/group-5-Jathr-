@@ -1,5 +1,6 @@
 package com.example.jather.ui.screens
 
+import com.example.jather.data.AppointmentRepository
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -19,7 +20,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import com.example.jather.data.DemoData
 import com.example.jather.data.SubscriptionRepository
 import com.example.jather.data.local.UserSubscriptionEntity
 import com.example.jather.navigation.Screen
@@ -57,7 +57,7 @@ fun SubscriptionHistoryScreen(navController: NavController) {
     }
 
     val roomSubscriptions by SubscriptionRepository
-        .observeUserSubscriptions(DemoData.CURRENT_CLIENT_ID.toString())
+        .observeUserSubscriptions(AppointmentRepository.activeClientId())
         .collectAsState(initial = emptyList())
 
     val subscriptions = roomSubscriptions.map { it.toRecord() }
