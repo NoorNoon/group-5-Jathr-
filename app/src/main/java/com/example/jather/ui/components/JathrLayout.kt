@@ -1,3 +1,4 @@
+
 package com.example.jather.ui.components
 
 import androidx.compose.foundation.layout.*
@@ -35,18 +36,63 @@ data class BottomNavItem(
 )
 
 val bottomNavItems = listOf(
-    BottomNavItem("الرئيسية", Screen.Home.route, "🏠", Icons.Outlined.Home),
-    BottomNavItem("مواعيدي", Screen.Appointments.route, "📅", Icons.Outlined.CalendarMonth),
-    BottomNavItem("الخطة الغذائية", Screen.NutritionPlan.route, "🥗", Icons.Outlined.RestaurantMenu),
-    BottomNavItem("الملف الشخصي", Screen.Profile.route, "👤", Icons.Outlined.Person)
+    BottomNavItem(
+        "الرئيسية",
+        Screen.Home.route,
+        "🏠",
+        Icons.Outlined.Home
+    ),
+    BottomNavItem(
+        "مواعيدي",
+        Screen.Appointments.route,
+        "📅",
+        Icons.Outlined.CalendarMonth
+    ),
+    BottomNavItem(
+        "الخطة الغذائية",
+        Screen.NutritionPlan.route,
+        "🥗",
+        Icons.Outlined.RestaurantMenu
+    ),
+    BottomNavItem(
+        "الملف الشخصي",
+        Screen.Profile.route,
+        "👤",
+        Icons.Outlined.Person
+    )
 )
 
 val specialistBottomNavItems = listOf(
-    BottomNavItem("الرئيسية", Screen.Home.route, "🏠", Icons.Outlined.Home),
-    BottomNavItem("العملاء", "specialist_clients", "👥", Icons.Outlined.Groups),
-    BottomNavItem("الخطط", Screen.NutritionPlans.route, "🥗", Icons.Outlined.RestaurantMenu),
-    BottomNavItem("الجدول", Screen.Availability.route, "📅", Icons.Outlined.CalendarMonth),
-    BottomNavItem("حسابي", Screen.Profile.route, "👤", Icons.Outlined.Person)
+    BottomNavItem(
+        "الرئيسية",
+        Screen.Home.route,
+        "🏠",
+        Icons.Outlined.Home
+    ),
+    BottomNavItem(
+        "العملاء",
+        "specialist_clients",
+        "👥",
+        Icons.Outlined.Groups
+    ),
+    BottomNavItem(
+        "الخطط",
+        Screen.NutritionPlans.route,
+        "🥗",
+        Icons.Outlined.RestaurantMenu
+    ),
+    BottomNavItem(
+        "الجدول",
+        Screen.Appointments.route,
+        "📅",
+        Icons.Outlined.CalendarMonth
+    ),
+    BottomNavItem(
+        "حسابي",
+        Screen.Profile.route,
+        "👤",
+        Icons.Outlined.Person
+    )
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,8 +106,11 @@ fun JathrScaffold(
     showTopBar: Boolean = true,
     content: @Composable (PaddingValues) -> Unit
 ) {
-    val navBackStackEntry = navController.currentBackStackEntryAsState()
-    val currentRoute = navBackStackEntry.value?.destination?.route
+    val navBackStackEntry =
+        navController.currentBackStackEntryAsState()
+
+    val currentRoute =
+        navBackStackEntry.value?.destination?.route
 
     Scaffold(
         topBar = {
@@ -71,8 +120,10 @@ fun JathrScaffold(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(end = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement =
+                            Arrangement.SpaceBetween,
+                        verticalAlignment =
+                            Alignment.CenterVertically
                     ) {
                         Text(
                             text = title,
@@ -80,6 +131,7 @@ fun JathrScaffold(
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold
                         )
+
                         Text(
                             text = "جذر Jathr",
                             color = JathrLavender,
@@ -88,25 +140,54 @@ fun JathrScaffold(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = JathrPrimary),
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = JathrPrimary
+                ),
                 navigationIcon = {
-                    if (showBackButton && currentRoute != Screen.Home.route && currentRoute != Screen.Start.route) {
-                        TextButton(onClick = { if (onBackClick != null) onBackClick() else navController.popBackStack() }) {
+                    if (
+                        showBackButton &&
+                        currentRoute != Screen.Home.route &&
+                        currentRoute != Screen.Start.route
+                    ) {
+                        TextButton(
+                            onClick = {
+                                if (onBackClick != null) {
+                                    onBackClick()
+                                } else {
+                                    navController.popBackStack()
+                                }
+                            }
+                        ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                imageVector =
+                                    Icons.AutoMirrored.Outlined.ArrowBack,
                                 contentDescription = null,
                                 tint = Color.White,
                                 modifier = Modifier.size(18.dp)
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("عودة", color = Color.White, fontWeight = FontWeight.Bold)
+
+                            Spacer(
+                                modifier = Modifier.width(4.dp)
+                            )
+
+                            Text(
+                                "عودة",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
             )
         },
         bottomBar = {
-            if (showBottomBar && currentRoute != Screen.Start.route && currentRoute != Screen.Login.route && currentRoute != Screen.SignUp.route && currentRoute != Screen.ForgotPassword.route) {
+            if (
+                showBottomBar &&
+                currentRoute != Screen.Start.route &&
+                currentRoute != Screen.Login.route &&
+                currentRoute != Screen.SignUp.route &&
+                currentRoute != Screen.ForgotPassword.route
+            ) {
                 JathrBottomBar(navController)
             }
         }
@@ -117,22 +198,37 @@ fun JathrScaffold(
 
 @Composable
 fun JathrBottomBar(navController: NavController) {
-    val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
-    val items = if (SessionRole.isSpecialist) specialistBottomNavItems else bottomNavItems
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+    val currentRoute =
+        navController.currentBackStackEntryAsState()
+            .value?.destination?.route
+
+    val items = if (SessionRole.isSpecialist) {
+        specialistBottomNavItems
+    } else {
+        bottomNavItems
+    }
+
+    CompositionLocalProvider(
+        LocalLayoutDirection provides LayoutDirection.Rtl
+    ) {
         NavigationBar(
             containerColor = JathrLavender,
             contentColor = JathrPrimary
         ) {
             items.forEach { item ->
-                val isSelected = isTabSelected(item.route, currentRoute)
+
+                val isSelected =
+                    isTabSelected(item.route, currentRoute)
+
                 NavigationBarItem(
                     selected = isSelected,
                     onClick = {
                         if (currentRoute != item.route) {
                             navController.navigate(item.route) {
-                                popUpTo(Screen.Home.route) { saveState = true }
+                                popUpTo(Screen.Home.route) {
+                                    saveState = true
+                                }
                                 launchSingleTop = true
                                 restoreState = true
                             }
@@ -142,15 +238,27 @@ fun JathrBottomBar(navController: NavController) {
                         Text(
                             text = item.label,
                             fontSize = 11.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isSelected) JathrPrimary else Color.DarkGray
+                            fontWeight = if (isSelected) {
+                                FontWeight.Bold
+                            } else {
+                                FontWeight.Normal
+                            },
+                            color = if (isSelected) {
+                                JathrPrimary
+                            } else {
+                                Color.DarkGray
+                            }
                         )
                     },
                     icon = {
                         Icon(
                             imageVector = item.icon,
                             contentDescription = item.label,
-                            tint = if (isSelected) JathrPrimary else Color.DarkGray
+                            tint = if (isSelected) {
+                                JathrPrimary
+                            } else {
+                                Color.DarkGray
+                            }
                         )
                     },
                     colors = NavigationBarItemDefaults.colors(
@@ -162,13 +270,32 @@ fun JathrBottomBar(navController: NavController) {
     }
 }
 
-private fun isTabSelected(tabRoute: String, currentRoute: String?): Boolean {
+private fun isTabSelected(
+    tabRoute: String,
+    currentRoute: String?
+): Boolean {
+
     if (currentRoute == null) return false
+
     if (currentRoute == tabRoute) return true
+
     return when (tabRoute) {
-        "specialist_clients" -> currentRoute.startsWith("specialist_")
-        Screen.NutritionPlans.route -> currentRoute == Screen.PlanEditor.route || currentRoute == Screen.PlanPreview.route
-        Screen.Availability.route -> currentRoute == Screen.Availability.route
+
+        "specialist_clients" ->
+            currentRoute.startsWith("specialist_")
+
+        Screen.NutritionPlans.route ->
+            currentRoute == Screen.PlanEditor.route ||
+                    currentRoute == Screen.PlanPreview.route
+
+        Screen.Appointments.route ->
+            currentRoute == "shared_appointment_details/{id}" ||
+                    currentRoute == "shared_session_rating/{id}" ||
+                    currentRoute == "shared_session_summary/{id}"
+
+        Screen.Availability.route ->
+            currentRoute == Screen.Availability.route
+
         else -> false
     }
 }
