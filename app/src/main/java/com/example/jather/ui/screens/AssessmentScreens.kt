@@ -1,16 +1,20 @@
 package com.example.jather.ui.screens
 
 import android.app.Application
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.AndroidViewModel
@@ -31,10 +35,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * Normalizes numeric input strings by converting Arabic-Indic digits (٠-٩) to Western Arabic digits (0-9).
+ * Normalizes numeric input strings by converting Arabic-Indic digits (٠-٩) to Western Arabic digits (0-9),
+ * and Arabic decimal separator (٫) or comma (,) to dot (.).
  */
 fun normalizeNumericInput(input: String): String {
     return input.trim()
+        .replace('٫', '.')
+        .replace(',', '.')
         .replace('٠', '0')
         .replace('١', '1')
         .replace('٢', '2')
@@ -48,86 +55,82 @@ fun normalizeNumericInput(input: String): String {
 }
 
 /**
- * Shared state store for multi-step Nutrition Assessment to ensure data persistence across steps.
- */
-object AssessmentStateStore {
-    var age: String = ""
-    var gender: String = "أنثى"
-    var weightInput: String = ""
-    var heightInput: String = ""
-    var targetWeight: String = ""
-    var healthGoal: String = "إنقاص الوزن"
-    var chronicConditions: String = ""
-    var allergies: String = ""
-}
-
-/**
- * ViewModel for managing multi-step Nutrition Assessment data and atomic Room persistence.
+ * ViewModel for managing multi-step Nutrition Assessment data and atomic Room persistence,
+ * scoped at the Activity level to persist values across all assessment navigation steps.
  */
 class AssessmentViewModel(application: Application) : AndroidViewModel(application) {
     private val database = JathrDatabase.getInstance(application)
     private val userDao = database.userAccountDao()
     private val userId = currentUserId()
 
-    var age: String
-        get() = AssessmentStateStore.age
-        set(value) { AssessmentStateStore.age = value }
+    var age by mutableStateOf("")
+    var gender by mutableStateOf("أنثى")
+    var weightInput by mutableStateOf("")
+    var heightInput by mutableStateOf("")
+    var targetWeight by mutableStateOf("")
+    var healthGoal by mutableStateOf("إنقاص الوزن")
+    var chronicConditions by mutableStateOf("")
+    var allergies by mutableStateOf("")
 
-    var gender: String
-        get() = AssessmentStateStore.gender
-        set(value) { AssessmentStateStore.gender = value }
-
-    var weightInput: String
-        get() = AssessmentStateStore.weightInput
-        set(value) { AssessmentStateStore.weightInput = value }
-
-    var heightInput: String
-        get() = AssessmentStateStore.heightInput
-        set(value) { AssessmentStateStore.heightInput = value }
-
-    var targetWeight: String
-        get() = AssessmentStateStore.targetWeight
-        set(value) { AssessmentStateStore.targetWeight = value }
-
-    var healthGoal: String
-        get() = AssessmentStateStore.healthGoal
-        set(value) { AssessmentStateStore.healthGoal = value }
-
-    var chronicConditions: String
-        get() = AssessmentStateStore.chronicConditions
-        set(value) { AssessmentStateStore.chronicConditions = value }
-
-    var allergies: String
-        get() = AssessmentStateStore.allergies
-        set(value) { AssessmentStateStore.allergies = value }
-
-    var errorMessage by mutableStateOf<String?>(null)
+    var ageError by mutableStateOf<String?>(null)
+    var weightError by mutableStateOf<String?>(null)
+    var heightError by mutableStateOf<String?>(null)
+    var generalError by mutableStateOf<String?>(null)
 
     private val _saveState = MutableStateFlow(false)
     val saveState: StateFlow<Boolean> = _saveState.asStateFlow()
+
+    /**
+     * Validates Step 1 numeric inputs (Age 1-120, Weight > 0, Height > 0) with Arabic digit normalization.
+     */
+    fun validateStep1(): Boolean {
+        val normAge = normalizeNumericInput(age)
+        val normWeight = normalizeNumericInput(weightInput)
+        val normHeight = normalizeNumericInput(heightInput)
+
+        val ageInt = normAge.toIntOrNull()
+        val weightDbl = normWeight.toDoubleOrNull()
+        val heightDbl = normHeight.toDoubleOrNull()
+
+        var isValid = true
+
+        if (ageInt == null || ageInt !in 1..120) {
+            ageError = "العمر يجب أن يكون بين 1 و 120 سنة"
+            isValid = false
+        } else {
+            ageError = null
+        }
+
+        if (weightDbl == null || weightDbl <= 0.0) {
+            weightError = "الوزن يجب أن يكون رقماً صحيحاً أو عشرياً أكبر من صفر (مثال: 70.5 أو ٧٠٫٥)"
+            isValid = false
+        } else {
+            weightError = null
+        }
+
+        if (heightDbl == null || heightDbl <= 0.0) {
+            heightError = "الطول يجب أن يكون رقماً صحيحاً أو عشرياً أكبر من صفر (مثال: 165)"
+            isValid = false
+        } else {
+            heightError = null
+        }
+
+        return isValid
+    }
 
     /**
      * Atomically saves assessment data into client_profile and updates user_details preserving phone number.
      */
     fun saveAssessment(onCompleted: () -> Unit) {
         viewModelScope.launch {
-            val ageInt = normalizeNumericInput(age).toIntOrNull() ?: 0
-            val heightDbl = normalizeNumericInput(heightInput).toDoubleOrNull() ?: 0.0
-            val initWeightDbl = normalizeNumericInput(weightInput).toDoubleOrNull() ?: 0.0
-
-            if (ageInt <= 0 || ageInt > 120) {
-                errorMessage = "يرجى إدخال عمر صحيح بين 1 و 120 سنة (العمر المدخل: $age)"
-                return@launch
-            }
-            if (heightDbl <= 0.0) {
-                errorMessage = "يرجى إدخال طول صحيح أكبر من صفر"
-                return@launch
-            }
-            if (initWeightDbl <= 0.0) {
-                errorMessage = "يرجى إدخال وزن حالي صحيح أكبر من صفر"
+            if (!validateStep1()) {
+                generalError = "يرجى تصحيح الأخطاء في القياسات الأساسية قبل الحفظ"
                 return@launch
             }
 
+            val ageInt = normalizeNumericInput(age).toIntOrNull() ?: 25
+            val heightDbl = normalizeNumericInput(heightInput).toDoubleOrNull() ?: 165.0
+            val initWeightDbl = normalizeNumericInput(weightInput).toDoubleOrNull() ?: 70.0
             val targetWeightDbl = normalizeNumericInput(targetWeight).toDoubleOrNull() ?: initWeightDbl
 
             val clientProfile = ClientProfileEntity(
@@ -156,17 +159,20 @@ class AssessmentViewModel(application: Application) : AndroidViewModel(applicati
             try {
                 userDao.saveAssessmentAtomic(clientProfile, updatedDetails)
                 _saveState.value = true
-                errorMessage = null
+                generalError = null
                 onCompleted()
             } catch (e: Exception) {
-                errorMessage = "حدث خطأ أثناء حفظ التقييم: ${e.localizedMessage}"
+                generalError = "حدث خطأ أثناء حفظ التقييم: ${e.localizedMessage}"
             }
         }
     }
 }
 
 @Composable
-fun AssessmentStep1Screen(navController: NavController, viewModel: AssessmentViewModel = viewModel()) {
+fun AssessmentStep1Screen(navController: NavController) {
+    val context = LocalContext.current
+    val viewModel: AssessmentViewModel = viewModel(viewModelStoreOwner = context as ComponentActivity)
+
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -181,12 +187,20 @@ fun AssessmentStep1Screen(navController: NavController, viewModel: AssessmentVie
 
             OutlinedTextField(
                 value = viewModel.age,
-                onValueChange = { viewModel.age = it },
+                onValueChange = {
+                    viewModel.age = it
+                    viewModel.ageError = null
+                },
                 label = { Text("العمر (سنة)") },
+                isError = viewModel.ageError != null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp)
             )
+            if (viewModel.ageError != null) {
+                Text(text = viewModel.ageError!!, color = MaterialTheme.colorScheme.error, fontSize = 12.sp, modifier = Modifier.align(Alignment.Start))
+            }
             Spacer(modifier = Modifier.height(16.dp))
 
             OutlinedTextField(
@@ -201,39 +215,52 @@ fun AssessmentStep1Screen(navController: NavController, viewModel: AssessmentVie
 
             OutlinedTextField(
                 value = viewModel.weightInput,
-                onValueChange = { viewModel.weightInput = it },
-                label = { Text("الوزن الحالي (كجم)") },
+                onValueChange = {
+                    viewModel.weightInput = it
+                    viewModel.weightError = null
+                },
+                label = { Text("الوزن الحالي (كجم - مثل: 70.5 أو ٧٠٫٥)") },
+                isError = viewModel.weightError != null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp)
             )
+            if (viewModel.weightError != null) {
+                Text(text = viewModel.weightError!!, color = MaterialTheme.colorScheme.error, fontSize = 12.sp, modifier = Modifier.align(Alignment.Start))
+            }
             Spacer(modifier = Modifier.height(16.dp))
 
             OutlinedTextField(
                 value = viewModel.heightInput,
-                onValueChange = { viewModel.heightInput = it },
-                label = { Text("الطول (سم)") },
+                onValueChange = {
+                    viewModel.heightInput = it
+                    viewModel.heightError = null
+                },
+                label = { Text("الطول (سم - مثل: 165 أو ١٦٥)") },
+                isError = viewModel.heightError != null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp)
             )
+            if (viewModel.heightError != null) {
+                Text(text = viewModel.heightError!!, color = MaterialTheme.colorScheme.error, fontSize = 12.sp, modifier = Modifier.align(Alignment.Start))
+            }
 
-            if (viewModel.errorMessage != null) {
+            if (viewModel.generalError != null) {
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(text = viewModel.errorMessage!!, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                Text(text = viewModel.generalError!!, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
             }
 
             Spacer(modifier = Modifier.height(32.dp))
             Button(
                 onClick = {
-                    val a = normalizeNumericInput(viewModel.age).toIntOrNull() ?: 0
-                    val h = normalizeNumericInput(viewModel.heightInput).toDoubleOrNull() ?: 0.0
-                    val w = normalizeNumericInput(viewModel.weightInput).toDoubleOrNull() ?: 0.0
-                    if (a <= 0 || a > 120 || h <= 0.0 || w <= 0.0) {
-                        viewModel.errorMessage = "يرجى إدخال قيم صحيحة للعمر (بين 1 و 120)، الطول، والوزن أكبر من صفر"
-                    } else {
-                        viewModel.errorMessage = null
+                    if (viewModel.validateStep1()) {
+                        viewModel.generalError = null
                         navController.navigate(Screen.AssessmentStep2.route)
+                    } else {
+                        viewModel.generalError = "يرجى تصحيح الأخطاء قبل الانتقال للخطوة التالية"
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -247,7 +274,9 @@ fun AssessmentStep1Screen(navController: NavController, viewModel: AssessmentVie
 }
 
 @Composable
-fun AssessmentStep2Screen(navController: NavController, viewModel: AssessmentViewModel = viewModel()) {
+fun AssessmentStep2Screen(navController: NavController) {
+    val context = LocalContext.current
+    val viewModel: AssessmentViewModel = viewModel(viewModelStoreOwner = context as ComponentActivity)
     val goals = listOf("إنقاص الوزن", "بناء العضلات", "الحفاظ على الوزن الصحي", "تحسين اللياقة العامة")
 
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -292,6 +321,7 @@ fun AssessmentStep2Screen(navController: NavController, viewModel: AssessmentVie
                 value = viewModel.targetWeight,
                 onValueChange = { viewModel.targetWeight = it },
                 label = { Text("الوزن المستهدف (كجم)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp)
@@ -320,7 +350,10 @@ fun AssessmentStep2Screen(navController: NavController, viewModel: AssessmentVie
 }
 
 @Composable
-fun AssessmentStep3Screen(navController: NavController, viewModel: AssessmentViewModel = viewModel()) {
+fun AssessmentStep3Screen(navController: NavController) {
+    val context = LocalContext.current
+    val viewModel: AssessmentViewModel = viewModel(viewModelStoreOwner = context as ComponentActivity)
+
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -336,7 +369,7 @@ fun AssessmentStep3Screen(navController: NavController, viewModel: AssessmentVie
             OutlinedTextField(
                 value = viewModel.chronicConditions,
                 onValueChange = { viewModel.chronicConditions = it },
-                label = { Text("الأمراض المزمنة أو الإصابات (إن وجدت)") },
+                label = { Text("الأمراض المزمنة أو الإصابات (إن وجدت - عربي أو إنجليزي)") },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp)
             )
@@ -345,14 +378,14 @@ fun AssessmentStep3Screen(navController: NavController, viewModel: AssessmentVie
             OutlinedTextField(
                 value = viewModel.allergies,
                 onValueChange = { viewModel.allergies = it },
-                label = { Text("حساسية الطعام (إن وجدت)") },
+                label = { Text("حساسية الطعام (إن وجدت - عربي أو إنجليزي)") },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp)
             )
 
-            if (viewModel.errorMessage != null) {
+            if (viewModel.generalError != null) {
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(text = viewModel.errorMessage!!, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                Text(text = viewModel.generalError!!, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
             }
 
             Spacer(modifier = Modifier.height(32.dp))
