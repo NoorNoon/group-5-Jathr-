@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.jather.data.ClientHomeData
 import com.example.jather.data.DemoData
 import com.example.jather.data.DemoHomeData
+import com.example.jather.data.AppointmentRepository
 import com.example.jather.data.HomeRepository
 import com.example.jather.data.ProfileRepository
 import com.example.jather.data.SpecialistHomeData
@@ -106,10 +107,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         // The rest belongs to other features: loaded once when the screen opens.
         viewModelScope.launch {
             if (isSpecialist) {
-                val data = homeRepository.loadSpecialistHome(uid, isDemo)
+                val data = homeRepository.loadSpecialistHome(AppointmentRepository.activeSpecialistId(), isDemo)
                 _uiState.update { applySpecialistHome(it, data) }
             } else {
-                val data = homeRepository.loadClientHome(uid, isDemo)
+                val data = homeRepository.loadClientHome(AppointmentRepository.activeClientId(), isDemo)
                 val savedWeight = profileRepository.observeDetails(uid).first()?.weightKg.orEmpty()
                 _uiState.update { applyCurrentWeight(applyClientHome(it, data), savedWeight, isDemo) }
             }
