@@ -198,8 +198,8 @@ fun SignUpScreen(navController: NavController, viewModel: AuthViewModel = viewMo
             Button(
                 onClick = {
                     if (isSpecialist) {
-                        val fee = sessionFee.toDoubleOrNull() ?: 150.0
-                        val exp = experienceYears.toIntOrNull() ?: 0
+                        val fee = normalizeNumericInput(sessionFee).toDoubleOrNull() ?: 150.0
+                        val exp = normalizeNumericInput(experienceYears).toIntOrNull() ?: 0
                         viewModel.signUpSpecialist(name, email, phone, password, licenseNumber, specialty, fee, exp)
                     } else {
                         viewModel.signUpClient(name, email, phone, password)

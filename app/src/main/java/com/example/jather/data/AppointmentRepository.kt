@@ -1,7 +1,7 @@
-
 package com.example.jather.data
 
 import android.content.Context
+import android.net.Uri
 import com.example.jather.data.local.AppointmentDao
 import com.example.jather.data.local.AppointmentEntity
 import com.example.jather.data.local.JathrDatabase
@@ -18,13 +18,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 object AppointmentRepository {
 
-    private lateinit var dao: AppointmentDao
-    private lateinit var userDao: UserDao
-    private lateinit var userAccountDao: UserAccountDao
+    private var dao: AppointmentDao? = null
+    private var userDao: UserDao? = null
+    private var userAccountDao: UserAccountDao? = null
+    private var isInitialized = false
 
     private val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO
@@ -34,20 +36,23 @@ object AppointmentRepository {
     val isLoaded: StateFlow<Boolean> = _isLoaded.asStateFlow()
 
     fun init(context: Context) {
-        if (::dao.isInitialized) return
+        if (isInitialized) return
+        try {
+            val database = JathrDatabase.getInstance(context)
+            dao = database.appointmentDao()
+            userDao = database.userDao()
+            userAccountDao = database.userAccountDao()
+            isInitialized = true
 
-        val database = JathrDatabase.getInstance(context)
-
-        dao = database.appointmentDao()
-        userDao = database.userDao()
-        userAccountDao = database.userAccountDao()
-
-        scope.launch {
-            if (dao.countAppointments() == 0) {
-                dao.insertAppointment(defaultAppointmentEntity())
+            scope.launch {
+                try {
+                    if (dao?.countAppointments() == 0) {
+                        dao?.insertAppointment(defaultAppointmentEntity())
+                    }
+                } catch (_: Exception) {}
+                _isLoaded.value = true
             }
-            _isLoaded.value = true
-        }
+        } catch (_: Exception) {}
     }
 
     // Current client ID, including Demo Mode
@@ -88,20 +93,20 @@ object AppointmentRepository {
     fun observeAppointments(
         clientId: String
     ): Flow<List<AppointmentEntity>> {
-        return dao.observeAppointments(clientId)
+        return dao?.observeAppointments(clientId) ?: flowOf(emptyList())
     }
 
     fun observeLatestAppointment(
         clientId: String
     ): Flow<AppointmentEntity?> {
-        return dao.observeLatestAppointment(clientId)
+        return dao?.observeLatestAppointment(clientId) ?: flowOf(null)
     }
 
     // Observe specialist appointments
     fun observeSpecialistAppointments(
         specialistId: String
     ): Flow<List<AppointmentEntity>> {
-        return dao.observeSpecialistAppointments(specialistId)
+        return dao?.observeSpecialistAppointments(specialistId) ?: flowOf(emptyList())
     }
 
     // Observe appointments for the current account
@@ -109,13 +114,13 @@ object AppointmentRepository {
             Flow<List<AppointmentEntity>> {
 
         return if (SessionRole.isSpecialist) {
-            dao.observeSpecialistAppointments(
+            dao?.observeSpecialistAppointments(
                 activeSpecialistId()
-            )
+            ) ?: flowOf(emptyList())
         } else {
-            dao.observeAppointments(
+            dao?.observeAppointments(
                 activeClientId()
-            )
+            ) ?: flowOf(emptyList())
         }
     }
 
@@ -124,12 +129,12 @@ object AppointmentRepository {
         id: String
     ): Flow<AppointmentEntity?> {
 
-        return dao.observeAppointmentById(id)
-            .map { appointment ->
+        return dao?.observeAppointmentById(id)
+            ?.map { appointment ->
                 appointment?.takeIf {
                     canAccessAppointment(it)
                 }
-            }
+            } ?: flowOf(null)
     }
 
     // Retrieve appointment details
@@ -138,7 +143,7 @@ object AppointmentRepository {
     ): AppointmentEntity? {
 
         val appointment =
-            dao.getAppointmentById(id) ?: return null
+            dao?.getAppointmentById(id) ?: return null
 
         return appointment.takeIf {
             canAccessAppointment(it)
@@ -149,37 +154,37 @@ object AppointmentRepository {
     suspend fun saveAppointment(
         appointment: AppointmentEntity
     ) {
-        dao.insertAppointment(appointment)
+        dao?.insertAppointment(appointment)
     }
 
     // Retrieve client appointments
     suspend fun getClientAppointments(
         clientId: String
     ): List<AppointmentEntity> {
-        return dao.getClientAppointments(clientId)
+        return dao?.getClientAppointments(clientId) ?: emptyList()
     }
 
     // Retrieve specialist appointments
     suspend fun getSpecialistAppointments(
         specialistId: String
     ): List<AppointmentEntity> {
-        return dao.getSpecialistAppointments(specialistId)
+        return dao?.getSpecialistAppointments(specialistId) ?: emptyList()
     }
 
     // Observe registered specialists
     fun observeRegisteredSpecialists():
             Flow<List<UserProfileEntity>> {
 
-        return userDao.observeUsers().map { users ->
+        return userDao?.observeUsers()?.map { users ->
             users.filter { it.isSpecialist }
-        }
+        } ?: flowOf(emptyList())
     }
 
     // Retrieve specialist profile
     suspend fun getSpecialistProfile(
         specialistId: String
     ): SpecialistProfileEntity? {
-        return userAccountDao.getSpecialistProfile(
+        return userAccountDao?.getSpecialistProfile(
             specialistId
         )
     }
@@ -189,8 +194,8 @@ object AppointmentRepository {
         clientId: String
     ): String {
 
-        return userAccountDao.getUserById(clientId)?.fullName
-            ?: userDao.getUserByUid(clientId)?.name
+        return userAccountDao?.getUserById(clientId)?.fullName
+            ?: userDao?.getUserByUid(clientId)?.name
             ?: "عميل"
     }
 
@@ -212,11 +217,11 @@ object AppointmentRepository {
             return false
         }
 
-        return dao.rescheduleAppointment(
+        return (dao?.rescheduleAppointment(
             id = id,
             date = date,
             time = time
-        ) > 0
+        ) ?: 0) > 0
     }
 
     // Cancel appointment
@@ -231,7 +236,7 @@ object AppointmentRepository {
             return false
         }
 
-        return dao.cancelAppointment(id) > 0
+        return (dao?.cancelAppointment(id) ?: 0) > 0
     }
 
     // Mark session as completed
@@ -248,10 +253,10 @@ object AppointmentRepository {
             return false
         }
 
-        return dao.completeAppointment(
+        return (dao?.completeAppointment(
             id = id,
             specialistId = activeSpecialistId()
-        ) > 0
+        ) ?: 0) > 0
     }
 
     // Save session meeting link
@@ -271,7 +276,7 @@ object AppointmentRepository {
 
         val cleanLink = link.trim()
 
-        val uri = android.net.Uri.parse(cleanLink)
+        val uri = Uri.parse(cleanLink)
 
         if (
             uri.scheme != "https" ||
@@ -280,11 +285,11 @@ object AppointmentRepository {
             return false
         }
 
-        return dao.updateMeetingLink(
+        return (dao?.updateMeetingLink(
             id = id,
             specialistId = activeSpecialistId(),
             link = cleanLink
-        ) > 0
+        ) ?: 0) > 0
     }
 
     // Save client rating and comment
@@ -305,12 +310,12 @@ object AppointmentRepository {
             return false
         }
 
-        return dao.saveRating(
+        return (dao?.saveRating(
             id = id,
             clientId = activeClientId(),
             rating = rating,
             comment = comment.trim()
-        ) > 0
+        ) ?: 0) > 0
     }
 
     // Save specialist session summary
@@ -331,12 +336,12 @@ object AppointmentRepository {
 
         if (summary.isBlank()) return false
 
-        return dao.saveSessionSummary(
+        return (dao?.saveSessionSummary(
             id = id,
             specialistId = activeSpecialistId(),
             summary = summary.trim(),
             recommendations = recommendations.trim()
-        ) > 0
+        ) ?: 0) > 0
     }
 
     // Default appointment for Demo Mode
