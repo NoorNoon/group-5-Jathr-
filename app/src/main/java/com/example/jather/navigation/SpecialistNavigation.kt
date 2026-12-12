@@ -1,5 +1,6 @@
 package com.example.jather.navigation
 
+import android.net.Uri
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
@@ -16,57 +17,57 @@ fun NavController.navigateToSpecialistClients() {
     navigate("specialist_clients")
 }
 
-fun NavController.navigateToSpecialistClient(clientId: Int) {
-    navigate("specialist_client/$clientId")
+fun NavController.navigateToSpecialistClient(clientId: String) {
+    navigate("specialist_client/${Uri.encode(clientId)}")
 }
 
-fun NavController.navigateToSpecialistAssessment(clientId: Int) {
-    navigate("specialist_assessment/$clientId")
+fun NavController.navigateToSpecialistAssessment(clientId: String) {
+    navigate("specialist_assessment/${Uri.encode(clientId)}")
 }
 
-fun NavController.navigateToSpecialistFiles(clientId: Int) {
-    navigate("specialist_files/$clientId")
+fun NavController.navigateToSpecialistFiles(clientId: String) {
+    navigate("specialist_files/${Uri.encode(clientId)}")
 }
 
-fun NavController.navigateToSpecialistAnalysisReview(fileId: Int) {
-    navigate("specialist_analysis_review/$fileId")
+fun NavController.navigateToSpecialistAnalysisReview(fileId: String) {
+    navigate("specialist_analysis_review/${Uri.encode(fileId)}")
 }
 
 fun NavGraphBuilder.specialistGraph(navController: NavController) {
-    composable("client_medical_files") { ClientMedicalFilesScreen(navController) }
+    composable("client_medical_files") { if (!SessionRole.isSpecialist) ClientMedicalFilesScreen(navController) }
     composable("specialist_clients") {
-        ClientListScreen(navController)
+        if (SessionRole.isSpecialist) ClientListScreen(navController)
     }
 
     composable(
         route = "specialist_client/{clientId}",
-        arguments = listOf(navArgument("clientId") { type = NavType.IntType })
+        arguments = listOf(navArgument("clientId") { type = NavType.StringType })
     ) { backStackEntry ->
-        val clientId = backStackEntry.arguments?.getInt("clientId") ?: 1
-        ClientProfileScreen(navController, clientId)
+        val clientId = backStackEntry.arguments?.getString("clientId") ?: return@composable
+        if (SessionRole.isSpecialist) ClientProfileScreen(navController, clientId)
     }
 
     composable(
         route = "specialist_assessment/{clientId}",
-        arguments = listOf(navArgument("clientId") { type = NavType.IntType })
+        arguments = listOf(navArgument("clientId") { type = NavType.StringType })
     ) { backStackEntry ->
-        val clientId = backStackEntry.arguments?.getInt("clientId") ?: 1
-        NutritionAssessmentScreen(navController, clientId)
+        val clientId = backStackEntry.arguments?.getString("clientId") ?: return@composable
+        if (SessionRole.isSpecialist) NutritionAssessmentScreen(navController, clientId)
     }
 
     composable(
         route = "specialist_files/{clientId}",
-        arguments = listOf(navArgument("clientId") { type = NavType.IntType })
+        arguments = listOf(navArgument("clientId") { type = NavType.StringType })
     ) { backStackEntry ->
-        val clientId = backStackEntry.arguments?.getInt("clientId") ?: 1
-        SpecialistMedicalFilesScreen(navController, clientId)
+        val clientId = backStackEntry.arguments?.getString("clientId") ?: return@composable
+        if (SessionRole.isSpecialist) SpecialistMedicalFilesScreen(navController, clientId)
     }
 
     composable(
         route = "specialist_analysis_review/{fileId}",
-        arguments = listOf(navArgument("fileId") { type = NavType.IntType })
+        arguments = listOf(navArgument("fileId") { type = NavType.StringType })
     ) { backStackEntry ->
-        val fileId = backStackEntry.arguments?.getInt("fileId") ?: 1
-        MedicalAnalysisReviewScreen(navController, fileId)
+        val fileId = backStackEntry.arguments?.getString("fileId") ?: return@composable
+        if (SessionRole.isSpecialist) MedicalAnalysisReviewScreen(navController, fileId)
     }
 }

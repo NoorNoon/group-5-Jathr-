@@ -19,8 +19,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
-import com.example.jather.navigation.Screen
-import com.example.jather.navigation.navigateToPlanEditor
+import androidx.room.withTransaction
+import com.example.jather.data.currentUserId
+import com.example.jather.data.local.SpecialistClientNote
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import com.example.jather.navigation.navigateToSpecialistAnalysisReview
 import com.example.jather.navigation.navigateToSpecialistAssessment
 import com.example.jather.navigation.navigateToSpecialistFiles
@@ -30,8 +33,25 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Person
 
 @Composable
-fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
-    val client = mockClients.find { it.id == clientId } ?: mockClients[0]
+fun ClientProfileScreen(navController: NavController, clientId: String) {
+    val db = careDatabase()
+    val dao = db.specialistCareDao()
+    val specialistId = currentUserId()
+    val record by careState(dao, specialistId, clientId, initial = null) {
+        dao.observeClient(specialistId, clientId)
+    }
+    val client = record ?: return UnavailableCareRecord(navController, "ملف العميل")
+    val files by careState(dao, clientId, initial = emptyList()) { dao.observeFiles(clientId) }
+    val notes by careState(dao, specialistId, clientId, initial = emptyList()) {
+        dao.observeNotes(specialistId, clientId)
+    }
+    val latest by careState(db, clientId, initial = null) {
+        db.followUpDao().observeLatestFollowUp(clientId)
+    }
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+    val summary = listOfNotNull(client.goal.ifBlank { null },
+        client.age.takeIf { it > 0 }?.let { "$it سنة" }).joinToString(" · ")
     var selectedTab by remember { mutableStateOf("الملخص") }
     var noteText by remember { mutableStateOf("") }
     var snackbarMessage by remember { mutableStateOf<String?>(null) }
@@ -41,7 +61,7 @@ fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
     JathrScrollScreen(
         navController = navController,
         title = client.name,
-        subtitle = "إنقاص الوزن · ٢٨ سنة",
+        subtitle = summary,
         onBack = { navController.popBackStack() },
         selectedBottomTab = 1
     ) {
@@ -83,7 +103,7 @@ fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "${client.goal} · ٢٨ سنة",
+                        text = summary,
                         color = SpecialistTextSecondary,
                         fontSize = 13.sp
                     )
@@ -124,9 +144,11 @@ fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            StatCard(title = "الوزن الحالي", value = "٧٠٫٢ كجم", modifier = Modifier.weight(1f))
-                            StatCard(title = "الفرق منذ البداية", value = "−٣٫٨", modifier = Modifier.weight(1f))
-                            StatCard(title = "الالتزام", value = "٩٠٪", modifier = Modifier.weight(1f))
+                            StatCard(title = "الوزن الحالي", value = latest?.weightKg?.let { "$it كجم" } ?: client.weight.orDash(), modifier = Modifier.weight(1f))
+                            StatCard(title = "الفرق منذ البداية", value = client.weight.toDoubleOrNull()?.let { initial ->
+                                latest?.let { "%.1f".format(it.weightKg - initial) }
+                            }.orDash(), modifier = Modifier.weight(1f))
+                            StatCard(title = "الالتزام", value = latest?.adherenceLevel.orDash(), modifier = Modifier.weight(1f))
                         }
                     }
                 }
@@ -147,7 +169,7 @@ fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "تعاني العميلة من ضغط الدم المعتدل وحساسية اللاكتوز. لا توجد موانع طبية قوية للحمية المقترحة.",
+                            text = listOf(client.conditions, client.allergies).filter { it.isNotBlank() }.joinToString(" · ").orDash(),
                             color = SpecialistTextSecondary,
                             fontSize = 13.sp
                         )
@@ -175,9 +197,12 @@ fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
                             fontWeight = FontWeight.Bold
                         )
 
-                        FileRow(fileName = "تحليل الدم الشامل.pdf", type = "تحليل", onViewClick = { navController.navigateToSpecialistAnalysisReview(1) })
-                        FileRow(fileName = "تقرير فيتامين د.pdf", type = "تقرير", onViewClick = { navController.navigateToSpecialistAnalysisReview(2) })
-                        FileRow(fileName = "وصفة طبية.jpg", type = "وصفة", onViewClick = { navController.navigateToSpecialistAnalysisReview(3) })
+                        if (files.isEmpty()) Text("لا توجد ملفات طبية")
+                        files.take(3).forEach { file ->
+                            FileRow(file.name, file.type) {
+                                navController.navigateToSpecialistAnalysisReview(file.id)
+                            }
+                        }
 
                         TextButton(
                             onClick = { navController.navigateToSpecialistFiles(client.id) },
@@ -217,12 +242,32 @@ fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
                                 .height(110.dp)
                         )
                         SpecialistSecondaryButton(
-                            text = "إرسال الملاحظة",
+                            text = "حفظ الملاحظة",
+                            enabled = !saving && noteText.isNotBlank(),
                             onClick = {
-                                snackbarMessage = "تم إرسال الملاحظة بنجاح"
-                                noteText = ""
+                                val note = noteText.trim()
+                                saving = true
+                                scope.launch {
+                                    try {
+                                        db.withTransaction {
+                                            check(dao.getClient(specialistId, clientId) != null)
+                                            dao.addNote(SpecialistClientNote(
+                                                specialistId = specialistId, clientId = clientId, note = note
+                                            ))
+                                        }
+                                        if (noteText.trim() == note) noteText = ""
+                                        snackbarMessage = "تم حفظ الملاحظة"
+                                    } catch (error: CancellationException) {
+                                        throw error
+                                    } catch (_: Exception) {
+                                        snackbarMessage = "تعذّر حفظ الملاحظة"
+                                    } finally {
+                                        saving = false
+                                    }
+                                }
                             }
                         )
+                        notes.forEach { Text(it.note, color = SpecialistTextMain) }
                         if (snackbarMessage != null) {
                             Text(
                                 text = snackbarMessage!!,
@@ -236,40 +281,7 @@ fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White)
-                    .border(1.dp, SpecialistBorder, RoundedCornerShape(16.dp))
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "الخطة الحالية",
-                        color = SpecialistTextSecondary,
-                        fontSize = 13.sp
-                    )
-                    Text(
-                        text = "الأسبوع ٣",
-                        color = SpecialistDarkPurple,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                SpecialistPrimaryButton(
-                    text = "تعديل الخطة الغذائية",
-                    onClick = { navController.navigateToPlanEditor(client.id) }
-                )
-            }
         }
     }
 }
@@ -323,5 +335,5 @@ fun FileRow(fileName: String, type: String, onViewClick: () -> Unit) {
 @Preview(showBackground = true)
 @Composable
 fun ClientProfileScreenPreview() {
-    ClientProfileScreen(rememberNavController(), 1)
+    ClientProfileScreen(rememberNavController(), "preview")
 }

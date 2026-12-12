@@ -1,5 +1,20 @@
 package com.example.jather.ui.screens.specialist
 
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
+import com.example.jather.data.currentUserId
+import com.example.jather.data.local.MedicalFile
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.UUID
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,27 +42,72 @@ import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import com.example.jather.navigation.Screen
 import com.example.jather.ui.components.JathrBottomBar
-import com.example.jather.ui.components.bottomNavItems
 import com.example.jather.ui.components.specialist.*
-
-private data class MyFile(val id: Int, val name: String, val type: String, val meta: String, val status: String)
 
 @Composable
 fun ClientMedicalFilesScreen(navController: NavController) {
-    val files = remember {
-        mutableStateListOf(
-            MyFile(1, "وصفة طبية.jpg", "الوصفات", "JPG · ١٫٤ ميجابايت · اليوم", "جار الرفع"),
-            MyFile(2, "تحليل الدم الشامل.pdf", "نتائج التحليل", "PDF · ٢٫١ ميجابايت · ٢٨ سبتمبر", "مشاركة"),
-            MyFile(3, "تقرير فيتامين د.pdf", "نتائج التحليل", "PDF · ٠٫٨ ميجابايت · ٢٨ سبتمبر", "مشاركة"),
-            MyFile(4, "تقرير تكوين الجسم.pdf", "التقارير", "PDF · ١٫٢ ميجابايت · ١٥ سبتمبر", "مشاركة")
-        )
-    }
-    var nextId by remember { mutableStateOf(5) }
+    val context = LocalContext.current
+    val db = careDatabase()
+    val dao = db.specialistCareDao()
+    val clientId = currentUserId()
+    val files by careState(dao, clientId, initial = emptyList()) { dao.observeFiles(clientId) }
+    val scope = rememberCoroutineScope()
     var filter by remember { mutableStateOf("الكل") }
+    var type by remember { mutableStateOf("نتائج التحليل") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
     val scrollState: ScrollState = rememberScrollState()
-
-    fun addMock(label: String) {
-        files.add(0, MyFile(nextId++, "ملف جديد ($label)", "التقارير", "٠٫٥ ميجابايت · اليوم", "جار الرفع"))
+    val categories = listOf("نتائج التحليل", "التقارير", "الوصفات")
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val selectedType = type
+            busy = true
+            message = null
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO + NonCancellable) {
+                        val resolver = context.contentResolver
+                        val mimeType = resolver.getType(uri).orEmpty()
+                        require(mimeType == "application/pdf" || mimeType.startsWith("image/"))
+                        val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                            ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                            ?: "ملف طبي"
+                        val id = UUID.randomUUID().toString()
+                        val directory = File(context.filesDir, "medical").apply { mkdirs() }
+                        val destination = File(directory, id)
+                        try {
+                            requireNotNull(resolver.openInputStream(uri)).use { input ->
+                                destination.outputStream().use { output ->
+                                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                                    var total = 0
+                                    while (true) {
+                                        val count = input.read(buffer)
+                                        if (count < 0) break
+                                        total += count
+                                        require(total <= 10 * 1024 * 1024)
+                                        output.write(buffer, 0, count)
+                                    }
+                                    require(total > 0)
+                                }
+                            }
+                            val savedUri = FileProvider.getUriForFile(
+                                context, "${context.packageName}.medical-files", destination, name
+                            )
+                            dao.addFile(MedicalFile(id, clientId, name, selectedType, savedUri.toString(), mimeType))
+                        } catch (error: Exception) {
+                            destination.delete()
+                            throw error
+                        }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    message = "تعذّر حفظ الملف. اختر صورة أو PDF بحجم لا يتجاوز ١٠ ميجابايت"
+                } finally {
+                    busy = false
+                }
+            }
+        }
     }
 
     val shown = files.filter { filter == "الكل" || it.type == filter }
@@ -92,24 +152,22 @@ fun ClientMedicalFilesScreen(navController: NavController) {
                         ) {
                             Text("ارفع ملفًا جديدًا", color = SpecialistDarkPurple, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             Text("صورة أو PDF · حتى ١٠ ميجابايت", color = SpecialistTextSecondary, fontSize = 11.sp)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf("📷" to "الكاميرا", "🖼" to "معرض الصور", "📄" to "ملف (PDF)").forEach { (icon, label) ->
-                                    Column(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(Color.White)
-                                            .border(1.dp, SpecialistBorder, RoundedCornerShape(12.dp))
-                                            .clickable { addMock(label) }
-                                            .padding(vertical = 12.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
-                                        Text(icon, fontSize = 18.sp)
-                                        Spacer(Modifier.height(4.dp))
-                                        Text(label, fontSize = 11.sp, color = SpecialistTextMain)
-                                    }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                categories.forEach { category ->
+                                    FilterChip(
+                                        selected = type == category,
+                                        onClick = { type = category },
+                                        label = { Text(category, fontSize = 11.sp) },
+                                        enabled = !busy
+                                    )
                                 }
                             }
+                            SpecialistSecondaryButton(
+                                text = "اختيار صورة أو PDF",
+                                enabled = !busy,
+                                onClick = { picker.launch(arrayOf("image/*", "application/pdf")) }
+                            )
+                            message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         }
 
                         // الفلاتر
@@ -143,7 +201,6 @@ fun ClientMedicalFilesScreen(navController: NavController) {
                         }
 
                         shown.forEach { f ->
-                            val uploading = f.status == "جار الرفع"
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -154,33 +211,47 @@ fun ClientMedicalFilesScreen(navController: NavController) {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
-                                    Modifier.size(44.dp).background(SpecialistLavender, RoundedCornerShape(12.dp)),
+                                    Modifier.size(44.dp).clickable {
+                                        try { f.open(context) } catch (_: Exception) { message = "تعذّر فتح الملف" }
+                                    }.background(SpecialistLavender, RoundedCornerShape(12.dp)),
                                     contentAlignment = Alignment.Center
-                                ) { Text(if (f.name.endsWith(".jpg")) "🖼" else "📄", fontSize = 20.sp) }
+                                ) { Text(if (f.mimeType.startsWith("image/")) "🖼" else "📄", fontSize = 20.sp) }
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(f.name, color = SpecialistDarkPurple, fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f, false))
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(
-                                            f.status,
-                                            color = if (uploading) SpecialistAmber else SpecialistGreen,
-                                            fontSize = 10.sp,
-                                            modifier = Modifier
-                                                .background(if (uploading) SpecialistAmberBg else SpecialistGreenBg, RoundedCornerShape(10.dp))
-                                                .padding(horizontal = 8.dp, vertical = 2.dp)
-                                        )
+
                                     }
                                     Spacer(Modifier.height(4.dp))
-                                    Text("${f.type} · ${f.meta}", color = SpecialistTextSecondary, fontSize = 11.sp)
+                                    Text("${f.type} · ${f.displayDate()}", color = SpecialistTextSecondary, fontSize = 11.sp)
                                 }
                                 Text(
                                     "🗑",
                                     fontSize = 20.sp,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
-                                        .clickable { files.removeAll { it.id == f.id } }
+                                        .clickable(enabled = !busy) {
+                                            busy = true
+                                            message = null
+                                            scope.launch {
+                                                try {
+                                                    withContext(Dispatchers.IO + NonCancellable) {
+                                                        dao.deleteFile(f.id, clientId)
+                                                        context.revokeUriPermission(
+                                                            Uri.parse(f.uri), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                                        )
+                                                        File(File(context.filesDir, "medical"), f.id).delete()
+                                                    }
+                                                } catch (cancelled: CancellationException) {
+                                                    throw cancelled
+                                                } catch (_: Exception) {
+                                                    message = "تعذّر حذف الملف"
+                                                } finally {
+                                                    busy = false
+                                                }
+                                            }
+                                        }
                                         .padding(8.dp)
                                 )
                             }

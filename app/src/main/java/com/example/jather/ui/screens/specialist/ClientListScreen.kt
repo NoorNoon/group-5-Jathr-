@@ -19,39 +19,28 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
-import com.example.jather.navigation.Screen
-import com.example.jather.navigation.navigateToSpecialistAnalysisReview
-import com.example.jather.navigation.navigateToSpecialistAssessment
-import com.example.jather.data.DemoData
+import com.example.jather.data.currentUserId
+import com.example.jather.data.local.CareClient
 import com.example.jather.navigation.navigateToSpecialistClient
-import com.example.jather.navigation.navigateToSpecialistFiles
 import com.example.jather.ui.components.specialist.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Person
-
-data class SpecialistClient(
-    val id: Int,
-    val name: String,
-    val goal: String,
-    val week: Int,
-    val status: String
-)
-
-// Same clients and ids as the plans screens (see DemoData)
-val mockClients = DemoData.clients.map {
-    SpecialistClient(it.id, it.name, it.goal, it.week, it.status)
-}
 
 @Composable
 fun ClientListScreen(navController: NavController) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("الكل") }
 
-    val filteredClients = mockClients.filter { client ->
+    val dao = careDatabase().specialistCareDao()
+    val specialistId = currentUserId()
+    val clients by careState(dao, specialistId, initial = emptyList()) {
+        dao.observeClients(specialistId)
+    }
+    val filteredClients = clients.filter { client ->
         val matchesSearch = client.name.contains(searchQuery) || client.goal.contains(searchQuery)
         val matchesFilter = when (selectedFilter) {
-            "نشط" -> client.status == "نشط"
-            "يحتاج متابعة" -> client.status == "يحتاج متابعة"
+            "نشط" -> !client.needsFollowUp
+            "يحتاج متابعة" -> client.needsFollowUp
             else -> true
         }
         matchesSearch && matchesFilter
@@ -60,7 +49,7 @@ fun ClientListScreen(navController: NavController) {
     JathrScrollScreen(
         navController = navController,
         title = "العملاء",
-        subtitle = "١٢ عميل تتابع حالاتهم",
+        subtitle = "عدد العملاء: ${clients.size}",
         onBack = { navController.popBackStack() },
         selectedBottomTab = 1
     ) {
@@ -131,8 +120,9 @@ fun ClientListScreen(navController: NavController) {
 }
 
 @Composable
-fun ClientCard(client: SpecialistClient, onClick: () -> Unit) {
-    val (badgeBg, badgeText) = when (client.status) {
+fun ClientCard(client: CareClient, onClick: () -> Unit) {
+    val status = if (client.needsFollowUp) "يحتاج متابعة" else "نشط"
+    val (badgeBg, badgeText) = when (status) {
         "نشط" -> SpecialistGreenBg to SpecialistGreen
         "يحتاج متابعة" -> SpecialistAmberBg to SpecialistAmber
         else -> SpecialistLavender to SpecialistTextSecondary
@@ -173,7 +163,7 @@ fun ClientCard(client: SpecialistClient, onClick: () -> Unit) {
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "${client.goal} · الأسبوع ${client.week}",
+                text = client.goal.orDash(),
                 color = SpecialistTextSecondary,
                 fontSize = 12.sp
             )
@@ -187,7 +177,7 @@ fun ClientCard(client: SpecialistClient, onClick: () -> Unit) {
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = client.status,
+                text = status,
                 color = badgeText,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold

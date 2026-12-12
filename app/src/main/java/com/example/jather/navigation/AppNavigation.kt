@@ -5,6 +5,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.jather.ui.screens.*
+import com.example.jather.ui.screens.specialist.ClientMedicalFilesScreen
 
 sealed class Screen(val route: String) {
     object Start : Screen("start")
@@ -94,7 +95,7 @@ fun AppNavigation() {
         composable(Screen.WeeklyFollowUp.route) { WeeklyFollowUpScreen(navController) }
         composable(Screen.Progress.route) { ProgressScreen(navController) }
         composable(Screen.Notifications.route) { NotificationsScreen(navController) }
-        composable(Screen.MedicalFiles.route) { MedicalFilesScreen(navController) }
+        composable(Screen.MedicalFiles.route) { if (!SessionRole.isSpecialist) ClientMedicalFilesScreen(navController) }
         composable(Screen.RateSession.route) { RateSessionScreen(navController) }
         composable(Screen.Packages.route) { PackagesScreen(navController) }
         composable(Screen.SubscriptionHistory.route) {

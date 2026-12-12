@@ -22,12 +22,16 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ClientProfileEntity::class,
         SpecialistProfileEntity::class,
         NotificationSettingEntity::class,
+        SpecialistClientNote::class,
+        MedicalFile::class,
+        MedicalFileReview::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = false
 )
 abstract class JathrDatabase : RoomDatabase() {
 
+    abstract fun specialistCareDao(): SpecialistCareDao
     abstract fun planDao(): PlanDao
     abstract fun userDao(): UserDao
     abstract fun userAccountDao(): UserAccountDao
@@ -277,6 +281,42 @@ abstract class JathrDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS specialist_client_note (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        specialistId TEXT NOT NULL,
+                        clientId TEXT NOT NULL,
+                        note TEXT NOT NULL
+                    )
+                """)
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_specialist_client_note_specialistId_clientId ON specialist_client_note (specialistId, clientId)")
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS medical_file (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        clientId TEXT NOT NULL,
+                        name TEXT NOT NULL,
+                        type TEXT NOT NULL,
+                        uri TEXT NOT NULL,
+                        mimeType TEXT NOT NULL,
+                        addedAt INTEGER NOT NULL
+                    )
+                """)
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_medical_file_clientId ON medical_file (clientId)")
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS medical_file_review (
+                        fileId TEXT NOT NULL,
+                        specialistId TEXT NOT NULL,
+                        status TEXT NOT NULL,
+                        note TEXT NOT NULL,
+                        PRIMARY KEY (fileId, specialistId),
+                        FOREIGN KEY (fileId) REFERENCES medical_file (id) ON DELETE CASCADE
+                    )
+                """)
+            }
+        }
+
         fun getInstance(context: Context): JathrDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -286,7 +326,7 @@ abstract class JathrDatabase : RoomDatabase() {
                 ).addMigrations(
                     MIGRATION_1_2, MIGRATION_2_3, MIGRATION_1_3,
                     MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
-                    MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9
+                    MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10
                 ).build().also { instance = it }
             }
         }

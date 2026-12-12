@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.jather.data.AppointmentRepository
+import com.example.jather.data.currentUserId
 import com.example.jather.data.BookingCheckoutStore
 import com.example.jather.data.DemoData
 import com.example.jather.navigation.Screen
@@ -45,7 +46,11 @@ fun BookingConfirmationScreen(navController: NavController) {
     val storeAppointment by BookingCheckoutStore.lastConfirmedAppointment.collectAsState()
     val roomAppointments by AppointmentRepository.observeAppointments(DemoData.CURRENT_CLIENT_ID.toString()).collectAsState(initial = emptyList())
 
-    val latestAppointment = storeAppointment ?: roomAppointments.firstOrNull()
+    val accountId = currentUserId()
+    val accountAppointments by remember(accountId) {
+        AppointmentRepository.observeAppointments(accountId)
+    }.collectAsState(initial = emptyList())
+    val latestAppointment = storeAppointment ?: accountAppointments.firstOrNull() ?: roomAppointments.firstOrNull()
 
     val refNumber = latestAppointment?.referenceNumber ?: "#JATHR-88492"
     val specialistName = latestAppointment?.specialistName ?: DemoData.SPECIALIST_NAME
