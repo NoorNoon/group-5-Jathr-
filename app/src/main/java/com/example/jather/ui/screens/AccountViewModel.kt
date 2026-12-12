@@ -67,9 +67,14 @@ fun applyDetails(
         certificates = details?.certificates.orEmpty(),
         yearsOfExperience = details?.yearsOfExperience.orEmpty(),
         workplace = details?.workplace.orEmpty()
-        // TODO: logic - medicalFilesCount and newNotificationsCount come with the files and notifications tables
     )
 }
+
+/** The number of medical files and of unread notifications go into the card. */
+fun applyCounts(account: AccountUiState, medicalFiles: Int?, unreadNotifications: Int?) = account.copy(
+    medicalFilesCount = medicalFiles ?: account.medicalFilesCount,
+    newNotificationsCount = unreadNotifications ?: account.newNotificationsCount
+)
 
 class AccountViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -107,6 +112,18 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
                 val today = Triple(now.get(Calendar.YEAR), now.get(Calendar.MONTH) + 1, now.get(Calendar.DAY_OF_MONTH))
                 _uiState.update { it.copy(account = applyDetails(it.account, details, phoneEdited, today)) }
             }
+        }
+        // The unread notifications are counted from the notification table (Flow, so it updates by itself).
+        viewModelScope.launch {
+            database.notificationDao().observeNotifications(uid).collect { list ->
+                val unread = list.count { !it.isRead }
+                _uiState.update { it.copy(account = applyCounts(it.account, null, unread)) }
+            }
+        }
+        // The medical files are counted from the medical_file table when the screen opens.
+        viewModelScope.launch {
+            val files = database.medicalFileDao().getFilesForClient(uid).size
+            _uiState.update { it.copy(account = applyCounts(it.account, files, null)) }
         }
     }
 

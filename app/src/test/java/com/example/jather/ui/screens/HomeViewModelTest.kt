@@ -57,4 +57,22 @@ class HomeViewModelTest {
         assertEquals(state, applyCurrentWeight(state, "", demo = true))
         assertEquals(state, applyCurrentWeight(state, "abc", demo = false))
     }
+
+    @Test
+    fun aRealAccountShowsTheLostWeightFromTheStartWeight() {
+        val ui = applyCurrentWeight(SharedHomeUiState(), "70.2", demo = false, startWeightKg = 74.0)
+        assertEquals("خسرتِ " + toArabicNumber(3.8) + " كجم", ui.weightProgress.lostWeightText)
+    }
+
+    @Test
+    fun theWeightChangeTextCoversGainAndNoChange() {
+        assertEquals("زدتِ " + toArabicNumber(2.0) + " كجم", weightChangeText(60.0, 62.0))
+        assertEquals("الوزن ثابت", weightChangeText(60.0, 60.0))
+    }
+
+    @Test
+    fun aRealAccountWithoutAStartWeightKeepsTheChangeTextEmpty() {
+        val ui = applyCurrentWeight(SharedHomeUiState(), "70.2", demo = false)
+        assertEquals("", ui.weightProgress.lostWeightText)
+    }
 }
