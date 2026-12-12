@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -23,6 +24,9 @@ import com.example.jather.navigation.Screen
 import com.example.jather.navigation.navigateToSpecialistAnalysisReview
 import com.example.jather.navigation.navigateToSpecialistAssessment
 import com.example.jather.data.DemoData
+import com.example.jather.data.AppointmentRepository
+import com.example.jather.data.local.JathrDatabase
+import com.example.jather.navigation.SessionRole
 import com.example.jather.navigation.navigateToSpecialistClient
 import com.example.jather.navigation.navigateToSpecialistFiles
 import com.example.jather.ui.components.specialist.*
@@ -37,7 +41,6 @@ data class SpecialistClient(
     val status: String
 )
 
-// Same clients and ids as the plans screens (see DemoData)
 val mockClients = DemoData.clients.map {
     SpecialistClient(it.id, it.name, it.goal, it.week, it.status)
 }
@@ -47,7 +50,28 @@ fun ClientListScreen(navController: NavController) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("الكل") }
 
-    val filteredClients = mockClients.filter { client ->
+    val context = LocalContext.current
+    var realClients by remember { mutableStateOf<List<SpecialistClient>>(emptyList()) }
+
+    LaunchedEffect(Unit) {
+        if (!SessionRole.hasDemoData) {
+            try {
+                val specialistId = AppointmentRepository.activeSpecialistId()
+                val appointments = AppointmentRepository.getSpecialistAppointments(specialistId)
+                val clientIds = appointments.map { it.clientId }.distinct()
+                val list = mutableListOf<SpecialistClient>()
+                clientIds.forEachIndexed { index, clientId ->
+                    val name = AppointmentRepository.getClientName(clientId)
+                    list.add(SpecialistClient(id = index + 1, name = name, goal = "متابعة صحية ونظام غذائي", week = 1, status = "نشط"))
+                }
+                realClients = list
+            } catch (_: Exception) {}
+        }
+    }
+
+    val clientsToDisplay = if (SessionRole.hasDemoData) mockClients else realClients
+
+    val filteredClients = clientsToDisplay.filter { client ->
         val matchesSearch = client.name.contains(searchQuery) || client.goal.contains(searchQuery)
         val matchesFilter = when (selectedFilter) {
             "نشط" -> client.status == "نشط"
@@ -60,7 +84,7 @@ fun ClientListScreen(navController: NavController) {
     JathrScrollScreen(
         navController = navController,
         title = "العملاء",
-        subtitle = "١٢ عميل تتابع حالاتهم",
+        subtitle = "${clientsToDisplay.size} عميل تتابع حالاتهم",
         onBack = { navController.popBackStack() },
         selectedBottomTab = 1
     ) {
@@ -114,7 +138,7 @@ fun ClientListScreen(navController: NavController) {
 
             if (filteredClients.isEmpty()) {
                 Text(
-                    text = "لا يوجد عملاء مطابقين للبحث",
+                    text = "لا يوجد عملاء مطابقين للبحث أو الحجوزات",
                     color = SpecialistTextSecondary,
                     textAlign = TextAlign.Center,
                     modifier = Modifier

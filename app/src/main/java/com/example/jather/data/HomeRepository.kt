@@ -1,4 +1,3 @@
-
 package com.example.jather.data
 
 import com.example.jather.ui.screens.AppointmentItemData
@@ -90,12 +89,6 @@ class HomeRepository {
             )
         } ?: NextAppointmentData()
 
-        // TODO: logic - weightProgress and progressOverview:
-        // query the weekly follow-ups table (Sarah Almarzoqi)
-
-        // TODO: logic - latestNote:
-        // query the published nutrition plan (Lara)
-
         return ClientHomeData(
             nextAppointment = nextAppointmentData
         )
@@ -159,14 +152,16 @@ class HomeRepository {
                 )
             }
 
-        // TODO: logic - pendingFollowUps:
-        // query the weekly follow-ups table (Sarah Almarzoqi)
-
-        // TODO: logic - activeClientsCount:
-        // count the specialist's active clients
+        // Active clients count calculated dynamically from actual Room appointments
+        val activeClientsCount = if (demo) {
+            DemoData.clients.size
+        } else {
+            appointments.map { it.clientId }.distinct().size
+        }
 
         return SpecialistHomeData(
-            todayAppointments = todayAppointments
+            todayAppointments = todayAppointments,
+            activeClientsCount = activeClientsCount
         )
     }
 }
