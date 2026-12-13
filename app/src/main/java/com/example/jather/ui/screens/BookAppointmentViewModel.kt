@@ -7,6 +7,7 @@ import com.example.jather.data.AppointmentDraft
 import com.example.jather.data.AppointmentRepository
 import com.example.jather.data.AvailabilityRepository
 import com.example.jather.data.BookingCheckoutStore
+import com.example.jather.data.DEMO_SPECIALIST_KEY
 import com.example.jather.data.DemoData
 import com.example.jather.data.currentUserId
 import com.example.jather.data.local.AvailabilityEntity
@@ -118,7 +119,8 @@ class BookAppointmentViewModel(application: Application) : AndroidViewModel(appl
                         val newSpecId = if (registered.any { it.id == currentState.selectedSpecialistId }) {
                             currentState.selectedSpecialistId
                         } else {
-                            registered.firstOrNull()?.id.orEmpty()
+                            // The first real specialist; the demo specialist (a fixed name) only when there is no other.
+                            (registered.firstOrNull { it.id != DEMO_SPECIALIST_KEY } ?: registered.firstOrNull())?.id.orEmpty()
                         }
                         currentState.copy(
                             isLoading = false,
@@ -162,19 +164,28 @@ class BookAppointmentViewModel(application: Application) : AndroidViewModel(appl
             return
         }
         availabilityJob = viewModelScope.launch {
-            availabilityRepository.availabilityOf(specialistId).collect {
+            availabilityRepository.availabilityOf(availabilityKeyOf(specialistId)).collect {
                 availability = it
                 refreshSlots()
             }
         }
     }
 
+    // The demo specialist of the list is the demo specialist account: it saves its availability under that id.
+    private fun availabilityKeyOf(specialistId: String): String =
+        if (specialistId == DEMO_SPECIALIST_KEY) "demo_specialist_uid" else specialistId
+
     // Builds the slots of the selected date and clears a selected slot that is not offered any more.
     private fun refreshSlots() {
         if (isDemo) return
         _uiState.update { state ->
             if (state.isLoading) return@update state
-            val slots = slotsForDate(state.selectedDate, availability)
+            // The demo specialist keeps the fixed slots until he saves his availability.
+            val slots = if (state.selectedSpecialistId == DEMO_SPECIALIST_KEY && availability.none { it.isEnabled }) {
+                timeSlots
+            } else {
+                slotsForDate(state.selectedDate, availability)
+            }
             val selected = if (state.selectedTimeSlot in slots) state.selectedTimeSlot else ""
             state.copy(
                 timeSlots = slots,
