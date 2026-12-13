@@ -2,7 +2,7 @@ package com.example.jather.data
 
 import com.example.jather.data.local.AppointmentEntity
 import com.example.jather.data.local.UserSubscriptionEntity
-import com.example.jather.ui.screens.SubscriptionPackage
+import com.example.jather.data.model.SubscriptionPackage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

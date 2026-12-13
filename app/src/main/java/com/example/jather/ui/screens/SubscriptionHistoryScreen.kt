@@ -1,31 +1,32 @@
 package com.example.jather.ui.screens
 
-import com.example.jather.data.AppointmentRepository
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import com.example.jather.data.SubscriptionRepository
-import com.example.jather.data.local.UserSubscriptionEntity
+import com.example.jather.R
 import com.example.jather.navigation.Screen
 import com.example.jather.ui.components.JathrBottomBar
 
-// Local Color Palette (Matching PackagesScreen.kt)
+// Local Color Palette
 private val DarkPurple = Color(0xFF3B2A50)
 private val PrimaryPurple = Color(0xFF6B4E8C)
 private val LightLavender = Color(0xFFEDE5F4)
@@ -38,30 +39,32 @@ private val SuccessBg = Color(0xFFE3F2E8)
 private val DraftAmber = Color(0xFF9A6B00)
 private val DraftBg = Color(0xFFFFF1D6)
 
-data class SubscriptionRecord(
-    val id: String,
-    val packageName: String,
-    val startDate: String,
-    val endDate: String,
-    val price: String,
-    val status: String,
-    val isActive: Boolean,
-    val invoiceNumber: String,
-)
+@Composable
+fun SubscriptionHistoryRoute(
+    navController: NavController,
+    viewModel: SubscriptionHistoryViewModel = viewModel()
+) {
+    val uiState by viewModel.uiState.collectAsState()
+
+    SubscriptionHistoryScreen(
+        navController = navController,
+        uiState = uiState,
+        onRenewOrUpgradeClick = {
+            navController.navigate(Screen.Packages.route)
+        },
+        onBackClick = {
+            navController.popBackStack()
+        }
+    )
+}
 
 @Composable
-fun SubscriptionHistoryScreen(navController: NavController) {
-    val context = LocalContext.current
-    LaunchedEffect(Unit) {
-        SubscriptionRepository.init(context)
-    }
-
-    val roomSubscriptions by SubscriptionRepository
-        .observeUserSubscriptions(AppointmentRepository.activeClientId())
-        .collectAsState(initial = emptyList())
-
-    val subscriptions = roomSubscriptions.map { it.toRecord() }
-
+fun SubscriptionHistoryScreen(
+    navController: NavController,
+    uiState: SubscriptionHistoryUiState,
+    onRenewOrUpgradeClick: () -> Unit,
+    onBackClick: () -> Unit
+) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -70,95 +73,103 @@ fun SubscriptionHistoryScreen(navController: NavController) {
                 JathrBottomBar(navController)
             }
         ) { innerPadding ->
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(ScreenBackground)
-                    .padding(innerPadding),
-                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                // Header Section
-                item {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "جذر",
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = PrimaryPurple
-                            )
-
-                            IconButton(
-                                onClick = { navController.popBackStack() },
+            if (uiState.isLoading) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = PrimaryPurple)
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(ScreenBackground)
+                        .padding(innerPadding),
+                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    // Header Section
+                    item {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Box(
                                 modifier = Modifier
-                                    .size(48.dp)
-                                    .align(Alignment.CenterStart)
+                                    .fillMaxWidth()
+                                    .height(48.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "→",
-                                    fontSize = 22.sp,
+                                    text = stringResource(R.string.jathr_brand),
+                                    fontSize = 20.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = PrimaryPurple
                                 )
+
+                                IconButton(
+                                    onClick = onBackClick,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .align(Alignment.CenterStart)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = stringResource(R.string.back_button_desc),
+                                        tint = PrimaryPurple
+                                    )
+                                }
                             }
-                        }
 
-                        Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
 
-                        Text(
-                            text = "سجل الاشتراكات",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = DarkPurple
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "متابعة تفاصيل باقاتك الحالية والسابقة وسجل الفواتير",
-                            fontSize = 12.sp,
-                            color = SecondaryText,
-                            lineHeight = 16.sp
-                        )
-                    }
-                }
-
-                items(subscriptions) { sub ->
-                    SubscriptionCard(
-                        subscription = sub,
-                        onRenewOrUpgrade = {
-                            navController.navigate(Screen.Packages.route)
-                        }
-                    )
-                }
-
-                item {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = DraftBg)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
                             Text(
-                                text = "💡 هل تحتاج مساعدة في اشتراكك؟",
-                                fontSize = 14.sp,
+                                text = stringResource(R.string.subscription_history_title),
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = DraftAmber
+                                color = DarkPurple
                             )
+                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "يمكنك دائماً التواصل مع فريق خدمة العملاء أو الأخصائي لتعديل باقتك أو إيقاف التجديد التلقائي.",
+                                text = stringResource(R.string.subscription_history_subtitle),
                                 fontSize = 12.sp,
-                                color = MainText,
+                                color = SecondaryText,
                                 lineHeight = 16.sp
                             )
+                        }
+                    }
+
+                    items(uiState.subscriptions) { sub ->
+                        SubscriptionCard(
+                            subscription = sub,
+                            onRenewOrUpgrade = onRenewOrUpgradeClick
+                        )
+                    }
+
+                    item {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = DraftBg)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.need_help_title),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DraftAmber
+                                )
+                                Text(
+                                    text = stringResource(R.string.need_help_body),
+                                    fontSize = 12.sp,
+                                    color = MainText,
+                                    lineHeight = 16.sp
+                                )
+                            }
                         }
                     }
                 }
@@ -167,18 +178,10 @@ fun SubscriptionHistoryScreen(navController: NavController) {
     }
 }
 
-private fun UserSubscriptionEntity.toRecord(): SubscriptionRecord {
-    val displayPrice = if ((price % 1.0) == 0.0) "${price.toInt()} ريال / شهرياً" else "$price ريال"
-    return SubscriptionRecord(
-        id = id,
-        packageName = packageName,
-        startDate = startDate,
-        endDate = endDate,
-        price = displayPrice,
-        status = status,
-        isActive = isActive,
-        invoiceNumber = invoiceNumber,
-    )
+// Backward compatibility overload
+@Composable
+fun SubscriptionHistoryScreen(navController: NavController) {
+    SubscriptionHistoryRoute(navController = navController)
 }
 
 @Composable
@@ -237,7 +240,7 @@ private fun SubscriptionCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("تاريخ التفعيل:", fontSize = 13.sp, color = SecondaryText)
+                Text(stringResource(R.string.label_activation_date), fontSize = 13.sp, color = SecondaryText)
                 Text(subscription.startDate, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MainText)
             }
 
@@ -245,7 +248,7 @@ private fun SubscriptionCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("تاريخ الانتهاء:", fontSize = 13.sp, color = SecondaryText)
+                Text(stringResource(R.string.label_end_date), fontSize = 13.sp, color = SecondaryText)
                 Text(subscription.endDate, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MainText)
             }
 
@@ -253,7 +256,7 @@ private fun SubscriptionCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("رقم الفاتورة:", fontSize = 13.sp, color = SecondaryText)
+                Text(stringResource(R.string.label_invoice_number), fontSize = 13.sp, color = SecondaryText)
                 Text(subscription.invoiceNumber, fontSize = 13.sp, color = PrimaryPurple, fontWeight = FontWeight.SemiBold)
             }
 
@@ -261,7 +264,7 @@ private fun SubscriptionCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("المبلغ:", fontSize = 13.sp, color = SecondaryText)
+                Text(stringResource(R.string.label_amount), fontSize = 13.sp, color = SecondaryText)
                 Text(subscription.price, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = PrimaryPurple)
             }
 
@@ -275,7 +278,7 @@ private fun SubscriptionCard(
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text("ترقية أو تجديد الباقة", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(stringResource(R.string.renew_or_upgrade), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
         }
