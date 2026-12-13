@@ -2,18 +2,14 @@ package com.example.jather.data.local
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
-import androidx.room.Index
 import androidx.room.PrimaryKey
+import java.util.UUID
 
-/** A note the specialist wrote about one client. Only the specialist sees it. */
-@Entity(
-    tableName = "specialist_note",
-    indices = [Index(value = ["specialist_id", "client_id"])]
-)
+@Entity(tableName = "specialist_note")
 data class SpecialistNoteEntity(
-    @PrimaryKey(autoGenerate = true)
+    @PrimaryKey
     @ColumnInfo(name = "note_id")
-    val noteId: Long = 0,
+    val noteId: String = UUID.randomUUID().toString(),
 
     @ColumnInfo(name = "specialist_id")
     val specialistId: String,

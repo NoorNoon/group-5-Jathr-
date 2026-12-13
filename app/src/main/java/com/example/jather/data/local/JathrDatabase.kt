@@ -25,9 +25,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CareAssignmentEntity::class,
         MedicalFileEntity::class,
         NotificationEntity::class,
+        SpecialistConsultationSettingEntity::class,
+        MessageEntity::class,
         SpecialistNoteEntity::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = false
 )
 abstract class JathrDatabase : RoomDatabase() {
@@ -44,6 +46,8 @@ abstract class JathrDatabase : RoomDatabase() {
     abstract fun careAssignmentDao(): CareAssignmentDao
     abstract fun medicalFileDao(): MedicalFileDao
     abstract fun notificationDao(): NotificationDao
+    abstract fun specialistConsultationDao(): SpecialistConsultationDao
+    abstract fun messageDao(): MessageDao
     abstract fun specialistNoteDao(): SpecialistNoteDao
 
     companion object {
@@ -284,7 +288,6 @@ abstract class JathrDatabase : RoomDatabase() {
             }
         }
 
-        // Migration from 9 to 10: Adds care_assignment, medical_file, and notification tables
         val MIGRATION_9_10 = object : Migration(9, 10) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("""
@@ -323,22 +326,45 @@ abstract class JathrDatabase : RoomDatabase() {
             }
         }
 
-        // Version 11: the specialist's notes about a client. A new table only: no existing data is touched.
         val MIGRATION_10_11 = object : Migration(10, 11) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `specialist_consultation_setting` (
+                        `user_id` TEXT NOT NULL,
+                        `video_enabled` INTEGER NOT NULL,
+                        `voice_enabled` INTEGER NOT NULL,
+                        `text_enabled` INTEGER NOT NULL,
+                        `fee` REAL NOT NULL,
+                        `duration_minutes` INTEGER NOT NULL,
+                        PRIMARY KEY(`user_id`)
+                    )
+                """)
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `message` (
+                        `message_id` TEXT NOT NULL,
+                        `sender_id` TEXT NOT NULL,
+                        `receiver_id` TEXT NOT NULL,
+                        `content` TEXT NOT NULL,
+                        `timestamp` INTEGER NOT NULL,
+                        `is_read` INTEGER NOT NULL,
+                        PRIMARY KEY(`message_id`)
+                    )
+                """)
+            }
+        }
+
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
                     CREATE TABLE IF NOT EXISTS `specialist_note` (
-                        `note_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `note_id` TEXT NOT NULL,
                         `specialist_id` TEXT NOT NULL,
                         `client_id` TEXT NOT NULL,
                         `text` TEXT NOT NULL,
-                        `created_at` INTEGER NOT NULL
+                        `created_at` INTEGER NOT NULL,
+                        PRIMARY KEY(`note_id`)
                     )
                 """)
-                db.execSQL(
-                    "CREATE INDEX IF NOT EXISTS `index_specialist_note_specialist_id_client_id` " +
-                        "ON `specialist_note` (`specialist_id`, `client_id`)"
-                )
             }
         }
 
@@ -352,8 +378,7 @@ abstract class JathrDatabase : RoomDatabase() {
                     MIGRATION_1_2, MIGRATION_2_3, MIGRATION_1_3,
                     MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
                     MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
-                    MIGRATION_9_10,
-                    MIGRATION_10_11
+                    MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12
                 ).build().also { instance = it }
             }
         }
