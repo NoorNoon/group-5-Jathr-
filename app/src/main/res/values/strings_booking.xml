@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="no_slots_for_day">لا توجد مواعيد متاحة لهذا الأخصائي في هذا اليوم، اختاري يوماً آخر.</string>
+</resources>

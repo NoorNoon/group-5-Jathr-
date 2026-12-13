@@ -393,6 +393,14 @@ fun BookAppointmentScreen(
                             }
                         }
 
+                        if (uiState.hasNoSlots) {
+                            Text(
+                                text = stringResource(R.string.no_slots_for_day),
+                                color = MaterialTheme.colorScheme.error,
+                                fontSize = 12.sp
+                            )
+                        }
+
                         if (!uiState.isValidAppointment) {
                             Text(
                                 text = stringResource(R.string.invalid_past_time_error),
@@ -475,7 +483,8 @@ fun BookAppointmentScreen(
                         }
 
                         Button(
-                            enabled = !uiState.isLoading && selectedSpecialist != null && uiState.isValidAppointment,
+                            enabled = !uiState.isLoading && selectedSpecialist != null && uiState.isValidAppointment &&
+                                uiState.selectedTimeSlot.isNotBlank() && !uiState.hasNoSlots,
                             onClick = onProceedToPaymentClick,
                             modifier = Modifier
                                 .fillMaxWidth()

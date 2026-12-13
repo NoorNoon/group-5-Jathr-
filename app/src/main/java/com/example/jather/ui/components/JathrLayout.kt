@@ -225,12 +225,18 @@ fun JathrBottomBar(navController: NavController) {
                     selected = isSelected,
                     onClick = {
                         if (currentRoute != item.route) {
-                            navController.navigate(item.route) {
-                                popUpTo(Screen.Home.route) {
-                                    saveState = true
+                            // The Home tab goes back to the Home screen that is already in the stack;
+                            // navigating to it again could leave the user on the screen he is on.
+                            val backToHome = item.route == Screen.Home.route &&
+                                navController.popBackStack(Screen.Home.route, false)
+                            if (!backToHome) {
+                                navController.navigate(item.route) {
+                                    popUpTo(Screen.Home.route) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
                                 }
-                                launchSingleTop = true
-                                restoreState = true
                             }
                         }
                     },
