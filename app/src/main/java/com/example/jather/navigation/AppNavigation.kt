@@ -171,7 +171,7 @@ fun AppNavigation() {
 
             } else {
 
-                BookAppointmentScreen(navController)
+                BookAppointmentRoute(navController)
             }
         }
 
@@ -190,7 +190,7 @@ fun AppNavigation() {
 
             } else {
 
-                PaymentScreen(navController)
+                PaymentRoute(navController)
             }
         }
 
@@ -228,7 +228,7 @@ fun AppNavigation() {
 
             } else {
 
-                BookingConfirmationScreen(navController)
+                BookingConfirmationRoute(navController)
             }
         }
 
@@ -253,11 +253,11 @@ fun AppNavigation() {
         }
 
         composable(Screen.Packages.route) {
-            PackagesScreen(navController)
+            PackagesRoute(navController)
         }
 
         composable(Screen.SubscriptionHistory.route) {
-            SubscriptionHistoryScreen(navController)
+            SubscriptionHistoryRoute(navController)
         }
 
         plansGraph(navController)

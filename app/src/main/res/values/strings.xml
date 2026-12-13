@@ -108,4 +108,72 @@
     <string name="profile_error_height_invalid">الطول لازم يكون بين 50 و250 سم</string>
     <string name="profile_error_weight_invalid">الوزن لازم يكون بين 20 و300 كجم</string>
     <string name="profile_saved">تم حفظ التغييرات</string>
+
+    <!-- Packages Screen -->
+    <string name="packages_title">الباقات المتاحة</string>
+    <string name="packages_subtitle">احصل على متابعة مخصصة مع أخصائيي جذر لتحقيق أهدافك الصحية</string>
+    <string name="subscribe_selected_package">الاشتراك في الباقة المختارة</string>
+    <string name="book_single_consultation">حجز استشارة فردية بدون اشتراك</string>
+    <string name="price_per_duration_format">%1$s ريال / %2$s</string>
+
+    <!-- Book Appointment Screen -->
+    <string name="book_appointment_title">حجز موعد استشارة</string>
+    <string name="book_appointment_subtitle">اختر الأخصائي، نوع الجلسة، والوقت المناسب لتقديم الرعاية المخصصة لك</string>
+    <string name="step_choose_specialist">1. اختر أخصائي التغذية</string>
+    <string name="step_choose_type">2. نوع الاستشارة</string>
+    <string name="step_choose_date">3. اختر التاريخ</string>
+    <string name="step_choose_time">4. اختر الوقت المتاح</string>
+    <string name="step_notes_label">5. ملاحظات أو سبب الاستشارة (اختياري)</string>
+    <string name="notes_placeholder">مثال: متابعة نظام تخسيس، حساسية من بعض الأطعمة...</string>
+    <string name="no_registered_specialists">لا يوجد أخصائيون مسجلون حالياً</string>
+    <string name="invalid_past_time_error">يرجى اختيار موعد لم يمر وقته</string>
+    <string name="appointment_summary_title">ملخص الموعد المحدد:</string>
+    <string name="no_specialist_selected">لم يتم اختيار أخصائي</string>
+    <string name="proceed_to_payment">الانتقال إلى تفاصيل الدفع</string>
+    <string name="price_saudi_riyal_format">%s ريال سعودي</string>
+
+    <!-- Payment Screen -->
+    <string name="payment_title">الدفع والتأكيد</string>
+    <string name="payment_subtitle">مراجعة تفاصيل الفاتورة وإتمام عملية الدفع بأمان</string>
+    <string name="invoice_summary_title">ملخص الفاتورة</string>
+    <string name="label_service">الخدمة:</string>
+    <string name="label_specialist">الأخصائي:</string>
+    <string name="label_service_fee">رسوم الخدمة:</string>
+    <string name="label_vat">ضريبة القيمة المضافة (15%):</string>
+    <string name="label_total_due">الإجمالي المستحق:</string>
+    <string name="choose_payment_method">اختر طريقة الدفع</string>
+    <string name="method_mada">مدى mada</string>
+    <string name="method_card">بطاقة ائتمان</string>
+    <string name="method_apple_pay">Apple Pay</string>
+    <string name="payment_card_details">بيانات بطاقة الدفع</string>
+    <string name="label_cardholder_name">اسم صاحب البطاقة</string>
+    <string name="label_card_number">رقم البطاقة</string>
+    <string name="label_expiry_date">تاريخ الانتهاء</string>
+    <string name="label_cvv">رمز الأمان CVV</string>
+    <string name="security_note">🔒 جميع بيانات الدفع مشفرة ومحمية وفق أعلى معايير الأمان المالي.</string>
+    <string name="confirm_and_pay_button">تأكيد وإتمام الدفع (%s ريال)</string>
+    <string name="simulate_payment_failure">محاكاة فشل عملية الدفع ⚠️</string>
+
+    <!-- Booking Confirmation Screen -->
+    <string name="booking_confirmed_title">تم الحجز والدفع بنجاح!</string>
+    <string name="booking_confirmed_subtitle">تم تأكيد موعدك بنجاح وتم إرسال تفاصيل الفاتورة وتأكيد الحجز إلى بريدك الإلكتروني.</string>
+    <string name="ref_number_label">رقم الموعد المرجعي:</string>
+    <string name="session_type_label">نوع الجلسة:</string>
+    <string name="appointment_date_label">تاريخ الموعد:</string>
+    <string name="appointment_time_label">الوقت:</string>
+    <string name="payment_status_label">حالة الدفع:</string>
+    <string name="status_paid_format">مدفوع (%s ريال)</string>
+    <string name="view_all_appointments">عرض كافة مواعيدي</string>
+    <string name="back_to_home">العودة إلى الصفحة الرئيسية</string>
+
+    <!-- Subscription History Screen -->
+    <string name="subscription_history_title">سجل الاشتراكات</string>
+    <string name="subscription_history_subtitle">متابعة تفاصيل باقاتك الحالية والسابقة وسجل الفواتير</string>
+    <string name="renew_or_upgrade">ترقية أو تجديد الباقة</string>
+    <string name="need_help_title">💡 هل تحتاج مساعدة في اشتراكك؟</string>
+    <string name="need_help_body">يمكنك دائماً التواصل مع فريق خدمة العملاء أو الأخصائي لتعديل باقتك أو إيقاف التجديد التلقائي.</string>
+    <string name="label_activation_date">تاريخ التفعيل:</string>
+    <string name="label_end_date">تاريخ الانتهاء:</string>
+    <string name="label_invoice_number">رقم الفاتورة:</string>
+    <string name="label_amount">المبلغ:</string>
 </resources>

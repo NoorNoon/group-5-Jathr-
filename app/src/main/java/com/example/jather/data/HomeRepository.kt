@@ -8,6 +8,8 @@ import com.example.jather.ui.screens.SpecialistNoteData
 import com.example.jather.ui.screens.WeightProgressData
 import com.example.jather.data.local.AppointmentEntity
 import com.example.jather.data.local.FollowUpDao
+import com.example.jather.data.local.FollowUpEntity
+import com.example.jather.data.local.UserAccountDao
 import com.example.jather.data.local.UserDetailsDao
 import com.example.jather.ui.screens.toArabicNumber
 import kotlinx.coroutines.flow.first
@@ -20,8 +22,10 @@ data class ClientHomeData(
     val weightProgress: WeightProgressData = WeightProgressData(),
     val latestNote: SpecialistNoteData = SpecialistNoteData(),
     val progressOverview: ProgressOverviewData = ProgressOverviewData(),
-    /** The weight of the first weekly follow-up; the card uses it to show the change. */
-    val startWeightKg: Double? = null
+    /** The weight of the first weekly follow-up (or the weight of the assessment); the card uses it to show the change. */
+    val startWeightKg: Double? = null,
+    /** The target weight of the assessment; the card uses it for the progress bar. */
+    val targetWeightKg: Double? = null
 )
 
 /** What the specialist home shows that comes from other features. */
@@ -43,7 +47,8 @@ data class SpecialistHomeData(
  */
 class HomeRepository(
     private val followUpDao: FollowUpDao? = null,
-    private val userDetailsDao: UserDetailsDao? = null
+    private val userDetailsDao: UserDetailsDao? = null,
+    private val userAccountDao: UserAccountDao? = null
 ) {
 
     suspend fun loadClientHome(
@@ -101,12 +106,22 @@ class HomeRepository(
         // Demo Mode: weight, note and progress are demo data, the appointment comes from the schedule.
         if (demo) return DemoHomeData.client().copy(nextAppointment = nextAppointmentData)
 
-        // Weekly follow-ups (Sarah M.) and the profile: start weight and goal for the weight card.
-        val startWeight = followUpDao
+        // Weekly follow-ups (Sarah M.): newest first.
+        val followUps = followUpDao
             ?.observeFollowUps(userId)
             ?.first()
-            ?.lastOrNull()
-            ?.weightKg
+            .orEmpty()
+            .filter { it.weightKg.isFinite() && it.weightKg > 0 }
+
+        // The assessment (client_profile) has the first and the target weight.
+        val clientProfile = userAccountDao?.getClientProfile(userId)
+
+        // The start weight is the weight of the assessment; it never changes. Without an assessment
+        // it is the weight of the oldest weekly follow-up.
+        val startWeight = clientProfile?.initialWeightKg?.takeIf { it > 0 }
+            ?: followUps.lastOrNull()?.weightKg
+
+        val targetWeight = clientProfile?.targetWeightKg?.takeIf { it > 0 }
 
         val goal = userDetailsDao?.getDetails(userId)?.goal.orEmpty()
 
@@ -114,7 +129,11 @@ class HomeRepository(
             startWeightText = startWeight
                 ?.let { "البداية " + toArabicNumber(it) + " كجم" }
                 .orEmpty(),
-            goalWeightText = if (goal.isNotBlank()) "الهدف: $goal" else ""
+            goalWeightText = when {
+                targetWeight != null -> "الهدف " + toArabicNumber(targetWeight) + " كجم"
+                goal.isNotBlank() -> "الهدف: $goal"
+                else -> ""
+            }
         )
 
         // Nutrition plans (Lara): the note of the latest published plan.
@@ -129,8 +148,37 @@ class HomeRepository(
             nextAppointment = nextAppointmentData,
             weightProgress = weightProgress,
             latestNote = latestNote,
-            startWeightKg = startWeight
+            progressOverview = progressOverviewFrom(followUps),
+            startWeightKg = startWeight,
+            targetWeightKg = targetWeight
         )
+    }
+
+    /** The weekly follow-ups waiting for review (NEW) of the clients who have appointments with this specialist. */
+    private suspend fun pendingFollowUpsFor(
+        appointments: List<AppointmentEntity>
+    ): List<PendingFollowUpData> {
+        val dao = followUpDao ?: return emptyList()
+
+        return appointments
+            .map { it.clientId }
+            .distinct()
+            .flatMap { clientId ->
+                val clientName = AppointmentRepository.getClientName(clientId)
+                dao.observeFollowUps(clientId)
+                    .first()
+                    .filter { it.reviewStatus == "NEW" }
+                    .map { followUp -> followUp to clientName }
+            }
+            .sortedByDescending { (followUp, _) -> followUp.submittedAt }
+            .map { (followUp, clientName) ->
+                PendingFollowUpData(
+                    id = followUp.followUpId,
+                    clientName = clientName,
+                    detailsText = "الوزن " + toArabicNumber(followUp.weightKg) +
+                            " كجم · الالتزام " + followUp.adherenceLevel
+                )
+            }
     }
 
     /** The note written in the latest published plan of this client, or an empty note. */
@@ -222,9 +270,35 @@ class HomeRepository(
 
         return SpecialistHomeData(
             todayAppointments = todayAppointments,
+            pendingFollowUps = pendingFollowUpsFor(appointments),
             activeClientsCount = activeClientsCount
         )
     }
+}
+
+/** A whole number in Arabic digits: 12 becomes ١٢ */
+private fun arabicWholeNumber(value: Int): String =
+    toArabicNumber(value.toDouble()).substringBefore('\u066B')
+
+/** The change between two weights with its sign: +٠٫٧ or -٠٫٧ */
+fun signedWeightText(changeKg: Double): String = when {
+    kotlin.math.abs(changeKg) < 0.05 -> toArabicNumber(0.0)
+    changeKg > 0 -> "+" + toArabicNumber(changeKg)
+    else -> "-" + toArabicNumber(-changeKg)
+}
+
+/**
+ * The quick progress card of the client home, made from the weekly follow-ups (newest first):
+ * the change since the previous follow-up, the number of follow-ups and the latest adherence.
+ */
+fun progressOverviewFrom(followUps: List<FollowUpEntity>): ProgressOverviewData {
+    val latest = followUps.firstOrNull() ?: return ProgressOverviewData()
+    val previous = followUps.getOrNull(1)
+    return ProgressOverviewData(
+        weeklyChange = previous?.let { signedWeightText(latest.weightKg - it.weightKg) } ?: "—",
+        weeksCount = arabicWholeNumber(followUps.size),
+        adherencePercent = latest.adherenceLevel
+    )
 }
 
 // Arabic month names used by the booking screen.

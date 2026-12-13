@@ -6,25 +6,34 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import com.example.jather.data.PackageRepository
+import com.example.jather.R
+import com.example.jather.data.model.SubscriptionPackage
 import com.example.jather.navigation.Screen
 import com.example.jather.ui.components.JathrBottomBar
 
-// Local Color Palette (As specified in project prompt #3)
+// Backward compatibility typealias if needed elsewhere
+typealias SubscriptionPackage = com.example.jather.data.model.SubscriptionPackage
+
+// Local Color Palette
 private val DarkPurple = Color(0xFF3B2A50)
 private val PrimaryPurple = Color(0xFF6B4E8C)
 private val LightLavender = Color(0xFFEDE5F4)
@@ -34,27 +43,40 @@ private val MainText = Color(0xFF2B2235)
 private val SecondaryText = Color(0xFF7A7085)
 private val SuccessGreen = Color(0xFF2E7D4F)
 
-data class SubscriptionPackage(
-    val id: String,
-    val title: String,
-    val price: Double,
-    val duration: String,
-    val badge: String?,
-    val isRecommended: Boolean,
-    val description: String,
-    val features: List<String>,
-)
+@Composable
+fun PackagesRoute(
+    navController: NavController,
+    viewModel: PackagesViewModel = viewModel()
+) {
+    val uiState by viewModel.uiState.collectAsState()
+
+    PackagesScreen(
+        navController = navController,
+        uiState = uiState,
+        onSelectPackage = viewModel::onSelectPackage,
+        onSubscribeClick = {
+            viewModel.onSubscribeClick {
+                navController.navigate(Screen.Payment.route)
+            }
+        },
+        onBookSingleConsultationClick = {
+            navController.navigate(Screen.BookAppointment.route)
+        },
+        onBackClick = {
+            navController.popBackStack()
+        }
+    )
+}
 
 @Composable
-fun PackagesScreen(navController: NavController) {
-    val context = LocalContext.current
-    LaunchedEffect(Unit) {
-        PackageRepository.init(context)
-    }
-    val packages by PackageRepository.packages.collectAsState()
-
-    var selectedPackageId by remember { mutableStateOf("standard") }
-
+fun PackagesScreen(
+    navController: NavController,
+    uiState: PackagesUiState,
+    onSelectPackage: (String) -> Unit,
+    onSubscribeClick: () -> Unit,
+    onBookSingleConsultationClick: () -> Unit,
+    onBackClick: () -> Unit
+) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -63,113 +85,115 @@ fun PackagesScreen(navController: NavController) {
                 JathrBottomBar(navController)
             }
         ) { innerPadding ->
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(ScreenBackground)
-                    .padding(innerPadding),
-                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // Single Clean Header (App Name centered, Title below, Back Arrow on right)
-                item {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "جذر",
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = PrimaryPurple
-                            )
-
-                            IconButton(
-                                onClick = { navController.popBackStack() },
+            if (uiState.isLoading) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = PrimaryPurple)
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(ScreenBackground)
+                        .padding(innerPadding),
+                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    // Header
+                    item {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Box(
                                 modifier = Modifier
-                                    .size(48.dp)
-                                    .align(Alignment.CenterStart) // In RTL, CenterStart aligns to the RIGHT
+                                    .fillMaxWidth()
+                                    .height(48.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "→",
-                                    fontSize = 22.sp,
+                                    text = stringResource(R.string.jathr_brand),
+                                    fontSize = 20.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = PrimaryPurple
                                 )
+
+                                IconButton(
+                                    onClick = onBackClick,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .align(Alignment.CenterStart)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = stringResource(R.string.back_button_desc),
+                                        tint = PrimaryPurple
+                                    )
+                                }
                             }
+
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            Text(
+                                text = stringResource(R.string.packages_title),
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = DarkPurple
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = stringResource(R.string.packages_subtitle),
+                                fontSize = 12.sp,
+                                color = SecondaryText,
+                                lineHeight = 16.sp
+                            )
+                        }
+                    }
+
+                    items(uiState.packages) { pkg ->
+                        PackageCard(
+                            pkg = pkg,
+                            isSelected = uiState.selectedPackageId == pkg.id,
+                            onSelect = { onSelectPackage(pkg.id) }
+                        )
+                    }
+
+                    item {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Button(
+                            onClick = onSubscribeClick,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.subscribe_selected_package),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
                         }
 
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
-                        Text(
-                            text = "الباقات المتاحة",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = DarkPurple
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "احصل على متابعة مخصصة مع أخصائيي جذر لتحقيق أهدافك الصحية",
-                            fontSize = 12.sp,
-                            color = SecondaryText,
-                            lineHeight = 16.sp
-                        )
-                    }
-                }
-
-                items(packages) { pkg ->
-                    PackageCard(
-                        pkg = pkg,
-                        isSelected = selectedPackageId == pkg.id,
-                        onSelect = { selectedPackageId = pkg.id }
-                    )
-                }
-
-                item {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Button(
-                        onClick = {
-                            val selectedPkg = packages.find { it.id == selectedPackageId } ?: packages.firstOrNull()
-                            if (selectedPkg != null) {
-                                com.example.jather.data.BookingCheckoutStore.selectPackage(selectedPkg)
-                            }
-                            navController.navigate(Screen.Payment.route)
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Text(
-                            text = "الاشتراك في الباقة المختارة",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    OutlinedButton(
-                        onClick = {
-                            navController.navigate(Screen.BookAppointment.route)
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryPurple)
-                    ) {
-                        Text(
-                            text = "حجز استشارة فردية بدون اشتراك",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = PrimaryPurple
-                        )
+                        OutlinedButton(
+                            onClick = onBookSingleConsultationClick,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryPurple)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.book_single_consultation),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = PrimaryPurple
+                            )
+                        }
                     }
                 }
             }
@@ -177,9 +201,15 @@ fun PackagesScreen(navController: NavController) {
     }
 }
 
+// Deprecated overload for backward compatibility if called directly
+@Composable
+fun PackagesScreen(navController: NavController) {
+    PackagesRoute(navController = navController)
+}
+
 @Composable
 private fun PackageCard(
-    pkg: SubscriptionPackage,
+    pkg: com.example.jather.data.model.SubscriptionPackage,
     isSelected: Boolean,
     onSelect: () -> Unit
 ) {
@@ -191,7 +221,11 @@ private fun PackageCard(
         modifier = Modifier
             .fillMaxWidth()
             .border(borderWidth, cardBorderColor, RoundedCornerShape(16.dp))
-            .clickable { onSelect() },
+            .selectable(
+                selected = isSelected,
+                onClick = onSelect,
+                role = Role.RadioButton
+            ),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = cardBg),
         elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 4.dp else 1.dp)
@@ -250,7 +284,7 @@ private fun PackageCard(
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = "ريال / ${pkg.duration}",
+                    text = stringResource(R.string.price_per_duration_format, "", pkg.duration).trimStart(),
                     fontSize = 13.sp,
                     color = SecondaryText,
                     modifier = Modifier.padding(bottom = 4.dp)
