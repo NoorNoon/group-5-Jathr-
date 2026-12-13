@@ -67,6 +67,11 @@ class ProgressViewModel(
 
             try {
 
+                // The assessment (client_profile) has the first weight and the target weight.
+                val clientProfile = if (isDemo) null else database.userAccountDao().getClientProfile(clientId)
+                val assessmentWeight = clientProfile?.initialWeightKg?.takeIf { it > 0 }
+                val assessmentTarget = clientProfile?.targetWeightKg?.takeIf { it > 0 }
+
                 combine(
                     repository.observeFollowUps(clientId),
                     repository.observeProfileWeight(clientId)
@@ -93,14 +98,15 @@ class ProgressViewModel(
                         if (isDemo) {
                             DemoHomeData.START_WEIGHT
                         } else {
-                            oldest?.weightKg
+                            // The first weight is the weight of the assessment; without it, the oldest follow-up.
+                            assessmentWeight ?: oldest?.weightKg
                         }
 
                     val targetWeight =
                         if (isDemo) {
                             DemoHomeData.GOAL_WEIGHT
                         } else {
-                            null
+                            assessmentTarget
                         }
 
                     // 8. Total weight change

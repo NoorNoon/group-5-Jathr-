@@ -64,7 +64,8 @@ fun applyCurrentWeight(
     state: SharedHomeUiState,
     weightKg: String,
     demo: Boolean,
-    startWeightKg: Double? = null
+    startWeightKg: Double? = null,
+    targetWeightKg: Double? = null
 ): SharedHomeUiState {
     val weight = weightKg.trim().toDoubleOrNull() ?: return state
     val old = state.weightProgress
@@ -72,7 +73,17 @@ fun applyCurrentWeight(
     if (!demo) {
         // A real account: the change since the first weekly follow-up, when there is one.
         val changeText = startWeightKg?.let { weightChangeText(it, weight) } ?: old.lostWeightText
-        return state.copy(weightProgress = old.copy(currentWeight = text, lostWeightText = changeText))
+        var progress = old
+        // The bar and the percent need the start weight and a target weight that is not the same.
+        if (startWeightKg != null && targetWeightKg != null && targetWeightKg != startWeightKg) {
+            val fraction = ((weight - startWeightKg) / (targetWeightKg - startWeightKg)).coerceIn(0.0, 1.0)
+            progress = progress.copy(
+                progressFraction = fraction.toFloat(),
+                progressPercentText = toArabicNumber(fraction * 100).substringBefore('\u066B') +
+                        "\u066A \u0645\u0646 \u0627\u0644\u0637\u0631\u064A\u0642"
+            )
+        }
+        return state.copy(weightProgress = progress.copy(currentWeight = text, lostWeightText = changeText))
     }
     val start = DemoHomeData.START_WEIGHT
     val goal = DemoHomeData.GOAL_WEIGHT
@@ -92,13 +103,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val database = JathrDatabase.getInstance(application)
     private val profileRepository = ProfileRepository(database.userDao(), database.userDetailsDao())
-    private val homeRepository = HomeRepository(database.followUpDao(), database.userDetailsDao())
+    private val homeRepository = HomeRepository(database.followUpDao(), database.userDetailsDao(), database.userAccountDao())
     private val uid = currentUserId()
     private val isSpecialist = SessionRole.isSpecialist
     private val isDemo = SessionRole.hasDemoData
 
     // The weight of the first weekly follow-up of a real account, used for the change text.
     private var startWeightKg: Double? = null
+    private var targetWeightKg: Double? = null
+    // The weight of the newest weekly follow-up (real account): it is the current weight when there is one.
+    private var followUpWeight: String? = null
+    // The last weight seen in the profile: when it changes, the profile weight is the newest one.
+    private var lastProfileWeight: String? = null
 
     private val _uiState = MutableStateFlow(SharedHomeUiState(isSpecialist = isSpecialist))
     val uiState: StateFlow<SharedHomeUiState> = _uiState.asStateFlow()
@@ -119,23 +135,37 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         if (!isSpecialist) {
             viewModelScope.launch {
                 profileRepository.observeDetails(uid).collect { details ->
-                    val weight = details?.weightKg.orEmpty()
+                    val profileWeight = details?.weightKg.orEmpty()
+                    // The user changed the weight in the profile: it is newer than the last follow-up.
+                    if (lastProfileWeight != null && profileWeight != lastProfileWeight) followUpWeight = null
+                    lastProfileWeight = profileWeight
+                    val weight = followUpWeight ?: profileWeight
                     if (weight.isNotBlank()) {
-                        _uiState.update { applyCurrentWeight(it, weight, isDemo, startWeightKg) }
+                        _uiState.update { applyCurrentWeight(it, weight, isDemo, startWeightKg, targetWeightKg) }
                     }
                 }
             }
         }
-        // The rest belongs to other features: loaded once when the screen opens.
+        // The rest belongs to other features: loaded when the screen opens.
         viewModelScope.launch {
             if (isSpecialist) {
                 val data = homeRepository.loadSpecialistHome(AppointmentRepository.activeSpecialistId(), isDemo)
                 _uiState.update { applySpecialistHome(it, data) }
             } else {
-                val data = homeRepository.loadClientHome(AppointmentRepository.activeClientId(), isDemo, uid)
-                startWeightKg = data.startWeightKg
-                val savedWeight = profileRepository.observeDetails(uid).first()?.weightKg.orEmpty()
-                _uiState.update { applyCurrentWeight(applyClientHome(it, data), savedWeight, isDemo, startWeightKg) }
+                // A new weekly follow-up changes the weight, the progress bar and the progress card,
+                // so the client home is loaded again every time the follow-ups change.
+                database.followUpDao().observeFollowUps(uid).collect { followUps ->
+                    val data = homeRepository.loadClientHome(AppointmentRepository.activeClientId(), isDemo, uid)
+                    startWeightKg = data.startWeightKg
+                    targetWeightKg = data.targetWeightKg
+                    val latestWeight = followUps.maxByOrNull { it.weekStartDate }?.weightKg
+                        ?.takeIf { it.isFinite() && it > 0 }
+                        ?.toString()
+                    followUpWeight = if (isDemo) null else latestWeight
+                    val savedWeight = followUpWeight
+                        ?: profileRepository.observeDetails(uid).first()?.weightKg.orEmpty()
+                    _uiState.update { applyCurrentWeight(applyClientHome(it, data), savedWeight, isDemo, startWeightKg, targetWeightKg) }
+                }
             }
         }
     }

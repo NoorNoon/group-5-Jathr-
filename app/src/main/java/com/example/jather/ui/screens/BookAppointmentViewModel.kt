@@ -5,9 +5,13 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.jather.data.AppointmentDraft
 import com.example.jather.data.AppointmentRepository
+import com.example.jather.data.AvailabilityRepository
 import com.example.jather.data.BookingCheckoutStore
 import com.example.jather.data.DemoData
 import com.example.jather.data.currentUserId
+import com.example.jather.data.local.AvailabilityEntity
+import com.example.jather.data.local.JathrDatabase
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,7 +38,9 @@ data class BookAppointmentUiState(
     val selectedTimeSlot: String = "",
     val selectedType: String = "",
     val notes: String = "",
-    val isValidAppointment: Boolean = true
+    val isValidAppointment: Boolean = true,
+    /** The selected day has no available time of the specialist: nothing can be booked. */
+    val hasNoSlots: Boolean = false
 )
 
 class BookAppointmentViewModel(application: Application) : AndroidViewModel(application) {
@@ -61,6 +67,14 @@ class BookAppointmentViewModel(application: Application) : AndroidViewModel(appl
         "محادثة صوتية",
         "محادثة نصية (شات)"
     )
+
+    // The specialist's weekly availability (real accounts): the time slots are built from it.
+    private val availabilityRepository = AvailabilityRepository(
+        JathrDatabase.getInstance(application).availabilityDao()
+    )
+    private var availability: List<AvailabilityEntity> = emptyList()
+    private var availabilityJob: Job? = null
+    private var observedSpecialistId: String? = null
 
     private val _uiState = MutableStateFlow(BookAppointmentUiState())
     val uiState: StateFlow<BookAppointmentUiState> = _uiState.asStateFlow()
@@ -110,18 +124,13 @@ class BookAppointmentViewModel(application: Application) : AndroidViewModel(appl
                             isLoading = false,
                             specialists = registered,
                             dates = generatedDates,
-                            timeSlots = timeSlots,
                             consultationTypes = consultationTypes,
                             selectedSpecialistId = newSpecId,
                             selectedDate = if (currentState.selectedDate.isEmpty()) initialDate else currentState.selectedDate,
-                            selectedTimeSlot = if (currentState.selectedTimeSlot.isEmpty()) initialTime else currentState.selectedTimeSlot,
-                            selectedType = if (currentState.selectedType.isEmpty()) initialType else currentState.selectedType,
-                            isValidAppointment = isFutureBooking(
-                                if (currentState.selectedDate.isEmpty()) initialDate else currentState.selectedDate,
-                                if (currentState.selectedTimeSlot.isEmpty()) initialTime else currentState.selectedTimeSlot
-                            )
+                            selectedType = if (currentState.selectedType.isEmpty()) initialType else currentState.selectedType
                         )
                     }
+                    observeAvailability(_uiState.value.selectedSpecialistId)
                 }
             }
         }
@@ -129,6 +138,7 @@ class BookAppointmentViewModel(application: Application) : AndroidViewModel(appl
 
     fun onSelectSpecialist(id: String) {
         _uiState.update { it.copy(selectedSpecialistId = id) }
+        if (!isDemo) observeAvailability(id)
     }
 
     fun onSelectDate(date: String) {
@@ -136,6 +146,41 @@ class BookAppointmentViewModel(application: Application) : AndroidViewModel(appl
             currentState.copy(
                 selectedDate = date,
                 isValidAppointment = isFutureBooking(date, currentState.selectedTimeSlot)
+            )
+        }
+        refreshSlots()
+    }
+
+    // Watches the availability of the selected specialist; the slots follow it when it changes.
+    private fun observeAvailability(specialistId: String) {
+        if (specialistId == observedSpecialistId) return
+        observedSpecialistId = specialistId
+        availabilityJob?.cancel()
+        availability = emptyList()
+        if (specialistId.isEmpty()) {
+            refreshSlots()
+            return
+        }
+        availabilityJob = viewModelScope.launch {
+            availabilityRepository.availabilityOf(specialistId).collect {
+                availability = it
+                refreshSlots()
+            }
+        }
+    }
+
+    // Builds the slots of the selected date and clears a selected slot that is not offered any more.
+    private fun refreshSlots() {
+        if (isDemo) return
+        _uiState.update { state ->
+            if (state.isLoading) return@update state
+            val slots = slotsForDate(state.selectedDate, availability)
+            val selected = if (state.selectedTimeSlot in slots) state.selectedTimeSlot else ""
+            state.copy(
+                timeSlots = slots,
+                selectedTimeSlot = selected,
+                hasNoSlots = slots.isEmpty(),
+                isValidAppointment = selected.isEmpty() || isFutureBooking(state.selectedDate, selected)
             )
         }
     }
@@ -191,6 +236,53 @@ class BookAppointmentViewModel(application: Application) : AndroidViewModel(appl
                 calendar.add(Calendar.DAY_OF_MONTH, 1)
                 date
             }
+        }
+
+        /** The weekday of a booking date such as "13 ديسمبر 2026": 0 = Sunday ... 6 = Saturday. */
+        fun weekdayOf(date: String): Int? {
+            val parts = date.trim().split(" ")
+            if (parts.size != 3) return null
+            val day = parts[0].toIntOrNull() ?: return null
+            val month = bookingMonths.indexOf(parts[1])
+            if (month < 0) return null
+            val year = parts[2].toIntOrNull() ?: return null
+            return runCatching {
+                val calendar = Calendar.getInstance().apply {
+                    clear()
+                    isLenient = false
+                    set(year, month, day)
+                }
+                calendar.get(Calendar.DAY_OF_WEEK) - 1
+            }.getOrNull()
+        }
+
+        /** One-hour slots from "HH:mm" to "HH:mm", written like the other slots: "04:00 مساءً". */
+        fun hourSlots(start: String, end: String): List<String> {
+            fun minutes(text: String): Int? {
+                val match = Regex("^(\\d{1,2}):(\\d{2})$").find(text.trim()) ?: return null
+                val hour = match.groupValues[1].toInt()
+                val minute = match.groupValues[2].toInt()
+                return if (hour in 0..23 && minute in 0..59) hour * 60 + minute else null
+            }
+            val from = minutes(start) ?: return emptyList()
+            val to = minutes(end) ?: return emptyList()
+            val slots = mutableListOf<String>()
+            var time = from
+            while (time + 60 <= to) {
+                val hour = time / 60
+                val shownHour = if (hour % 12 == 0) 12 else hour % 12
+                val period = if (hour >= 12) "مساءً" else "صباحاً"
+                slots.add("%02d:%02d %s".format(java.util.Locale.US, shownHour, time % 60, period))
+                time += 60
+            }
+            return slots
+        }
+
+        /** The slots of one date: the enabled day of the specialist's weekly availability, or none. */
+        fun slotsForDate(date: String, availability: List<AvailabilityEntity>): List<String> {
+            val weekday = weekdayOf(date) ?: return emptyList()
+            val day = availability.firstOrNull { it.dayOfWeek == weekday && it.isEnabled } ?: return emptyList()
+            return hourSlots(day.startTime, day.endTime)
         }
 
         fun isFutureBooking(date: String, time: String): Boolean {

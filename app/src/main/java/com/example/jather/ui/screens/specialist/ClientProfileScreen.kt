@@ -29,6 +29,10 @@ import com.example.jather.ui.components.specialist.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Person
+import androidx.lifecycle.viewmodel.compose.viewModel
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
@@ -36,16 +40,21 @@ fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
         ?: PlanRepository.clients.find { it.id == clientId }
             ?.let { SpecialistClient(it.id, it.name, "متابعة صحية ونظام غذائي", 1, "نشط") }
         ?: mockClients[0]
+    val viewModel: ClientProfileViewModel = viewModel()
+    val state by viewModel.uiState.collectAsState()
+    LaunchedEffect(clientId) { viewModel.load(clientId) }
+
+    // Demo Mode keeps the sample details; a real client shows only what he saved in the assessment.
+    val infoText = if (state.isDemo) "${client.goal} · ٢٨ سنة" else clientInfoText(state.ageYears, state.goal)
+
     var selectedTab by remember { mutableStateOf("الملخص") }
-    var noteText by remember { mutableStateOf("") }
-    var snackbarMessage by remember { mutableStateOf<String?>(null) }
 
     val tabs = listOf("الملخص", "الصحة", "الملفات", "المتابعات")
 
     JathrScrollScreen(
         navController = navController,
         title = client.name,
-        subtitle = "إنقاص الوزن · ٢٨ سنة",
+        subtitle = if (state.isDemo) "إنقاص الوزن · ٢٨ سنة" else infoText,
         onBack = { navController.popBackStack() },
         selectedBottomTab = 1
     ) {
@@ -87,7 +96,7 @@ fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "${client.goal} · ٢٨ سنة",
+                        text = infoText,
                         color = SpecialistTextSecondary,
                         fontSize = 13.sp
                     )
@@ -151,7 +160,11 @@ fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "تعاني العميلة من ضغط الدم المعتدل وحساسية اللاكتوز. لا توجد موانع طبية قوية للحمية المقترحة.",
+                            text = if (state.isDemo) {
+                                "تعاني العميلة من ضغط الدم المعتدل وحساسية اللاكتوز. لا توجد موانع طبية قوية للحمية المقترحة."
+                            } else {
+                                state.healthSummary.ifBlank { "لا توجد بيانات" }
+                            },
                             color = SpecialistTextSecondary,
                             fontSize = 13.sp
                         )
@@ -208,8 +221,8 @@ fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
                             fontWeight = FontWeight.Bold
                         )
                         OutlinedTextField(
-                            value = noteText,
-                            onValueChange = { noteText = it },
+                            value = state.noteText,
+                            onValueChange = viewModel::onNoteChange,
                             placeholder = { Text("اكتب ملاحظة أو توصية للعميلة", color = SpecialistTextSecondary, fontSize = 13.sp) },
                             shape = RoundedCornerShape(12.dp),
                             colors = OutlinedTextFieldDefaults.colors(
@@ -221,20 +234,61 @@ fun ClientProfileScreen(navController: NavController, clientId: Int = 1) {
                                 .height(110.dp)
                         )
                         SpecialistSecondaryButton(
-                            text = "إرسال الملاحظة",
-                            onClick = {
-                                snackbarMessage = "تم إرسال الملاحظة بنجاح"
-                                noteText = ""
-                            }
+                            text = "حفظ الملاحظة",
+                            onClick = viewModel::onSaveNote
                         )
-                        if (snackbarMessage != null) {
+                        if (state.noteSaved) {
                             Text(
-                                text = snackbarMessage!!,
+                                text = "تم حفظ الملاحظة",
                                 color = SpecialistGreen,
                                 fontSize = 12.sp,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.fillMaxWidth()
                             )
+                        }
+                        state.error?.let { message ->
+                            Text(
+                                text = message,
+                                color = MaterialTheme.colorScheme.error,
+                                fontSize = 12.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+
+                        Text(
+                            text = "الملاحظات السابقة",
+                            color = SpecialistDarkPurple,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (state.notes.isEmpty()) {
+                            Text(
+                                text = "لا توجد ملاحظات بعد",
+                                color = SpecialistTextSecondary,
+                                fontSize = 13.sp
+                            )
+                        }
+                        state.notes.forEach { note ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(SpecialistLavender)
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(note.createdAt)),
+                                    color = SpecialistTextSecondary,
+                                    fontSize = 11.sp
+                                )
+                                Text(
+                                    text = note.text,
+                                    color = SpecialistTextMain,
+                                    fontSize = 13.sp
+                                )
+                            }
                         }
                     }
                 }
